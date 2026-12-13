@@ -41,19 +41,25 @@ details .it{background:var(--card2);margin:0 8px 6px}
 .ro{font-size:13px;color:#d8d0c4}
 .cnt{font-size:13px;color:var(--sub);margin:0 0 8px}
 .st{font-size:12px;color:#8d8275;margin-top:24px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-.st button,.setup button{font:inherit;font-size:14px;background:#5a4730;color:var(--ink);border:0;border-radius:8px;padding:8px 14px;min-height:40px;cursor:pointer}
-.st button:focus-visible,.setup button:focus-visible,.setup input:focus-visible{outline:2px solid var(--acc)}
+.st button,.setup button,#view button{font:inherit;font-size:14px;background:#5a4730;color:var(--ink);border:0;border-radius:8px;padding:8px 14px;min-height:40px;cursor:pointer}
+.st button:focus-visible,.setup button:focus-visible,#view button:focus-visible,.setup input:focus-visible{outline:2px solid var(--acc)}
 .setup{background:var(--card);border-radius:12px;padding:14px;max-width:560px}
 .setup label{display:block;font-size:13px;color:var(--sub);margin:10px 0 4px}
 .setup input{width:100%;font-size:16px;padding:9px 12px;border-radius:10px;border:1px solid #6a5d50;background:#2b2520;color:var(--ink);min-height:44px}
 .setup ol{padding-left:20px;font-size:14px;color:#d8d0c4}
 .setup a{color:var(--acc)}
 .err{color:#ff9b8a;white-space:pre-wrap}
+.ein{width:100%;font:inherit;font-size:16px;padding:7px 10px;margin-top:4px;border-radius:8px;border:1px solid #6a5d50;background:#1e1a17;color:var(--acc);min-height:40px}.top .ein{width:auto;flex:1;margin:0}
+a.edl{font-size:13px;color:var(--acc);padding:4px 8px}
+.dg a{font-size:13px}
+#pend{position:sticky;bottom:0;background:#5a4730;padding:10px 14px;display:flex;gap:14px;align-items:center;justify-content:center;font-size:15px}#pend[hidden]{display:none}#pend a{color:var(--acc);font-weight:600;padding:8px}
+.setup button:disabled{opacity:.6}
 mark{background:#6b5a2a;color:inherit;border-radius:3px}
 </style></head><body>
 <div class="bar"><div class="row"><h1 id="home">表の設定 wiki</h1><input id="q" type="search" placeholder="検索：部屋　敵の数　身隠れ　mhRate" autocomplete="off"></div></div>
 <div class="wrap"><div id="view"><p class="cnt">読み込み中…</p></div>
-<div class="st"><span id="stamp"></span><button id="reload" type="button">読み直す</button><button id="conf" type="button">接続の設定</button></div></div>
+<div class="st"><span id="stamp"></span><button id="reload" type="button">読み直す</button><button id="edit" type="button">直す</button><button id="conf" type="button">接続の設定</button></div></div>
+<div id="pend" hidden><span id="pn"></span><a href="#review">確かめて保存</a></div>
 <script>
 {
 // ---- 接続の設定（この端末のブラウザにだけ保存） ----
@@ -74,6 +80,15 @@ async function gh(path,raw){
  if(!r.ok){const m={401:'トークンが正しくないか、期限が切れています',403:'トークンにこのリポジトリを読む権限がないか、回数の上限です',404:'リポジトリかフォルダが見つかりません（トークンの対象リポジトリも確認）'}[r.status]||'';throw new Error('GitHub '+r.status+' '+m);}
  return raw?r.text():r.json();
 }
+const SHA={};
+// 直したセルを GitHub に書く（ファイルごとに1つのコミット）
+async function putFile(p,text,msg){
+ const b=new TextEncoder().encode(text);let s='';for(let i=0;i<b.length;i+=0x8000)s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));
+ const r=await fetch('https://api.github.com/repos/'+conf.repo+'/contents/'+conf.dir+'/'+p,{method:'PUT',headers:{Authorization:'Bearer '+conf.token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},body:JSON.stringify({message:msg,content:btoa(s),sha:SHA[p],branch:conf.branch})});
+ if(!r.ok){const m={401:'トークンが正しくないか、期限が切れています',403:'トークンに書く権限がありません（Contents を Read and write に）',404:'書く権限がないか、ファイルが見つかりません（Contents を Read and write に）',409:'ほかの所でこのファイルが先に変わっていました。読み直してから、もう一度直してください',422:'ほかの所でこのファイルが先に変わっていました。読み直してから、もう一度直してください'}[r.status]||'';throw new Error(p+'：GitHub '+r.status+' '+m);}
+ const j=await r.json();SHA[p]=j.content.sha;
+ const c=load(LS_CACHE,{});c[j.content.sha]=text;save(LS_CACHE,c);
+}
 async function fetchAll(){
  if(LOCAL){const list=await (await fetch('files.json',{cache:'no-store'})).json();const out={};await Promise.all(list.map(async p=>{out[p]=await (await fetch('Tables/'+p,{cache:'no-store'})).text();}));return {files:out,info:'ローカルのファイル'};}
  const cache=load(LS_CACHE,{});const next={};const out={};
@@ -82,24 +97,34 @@ async function fetchAll(){
  const ev=top.find(x=>x.type==='dir'&&x.name==='events');
  const evs=ev?await gh('/contents/'+conf.dir+'/events'+ref):[];
  const list=[...top.filter(x=>x.type==='file'&&x.name.endsWith('.csv')).map(x=>[x.name,x.sha]),...evs.filter(x=>x.type==='file'&&x.name.endsWith('.csv')).map(x=>['events/'+x.name,x.sha])];
- await Promise.all(list.map(async([p,sha])=>{const t=cache[sha]??await gh('/git/blobs/'+sha,true);next[sha]=t;out[p]=t;}));
+ await Promise.all(list.map(async([p,sha])=>{const t=cache[sha]??await gh('/git/blobs/'+sha,true);next[sha]=t;out[p]=t;SHA[p]=sha;}));
  save(LS_CACHE,next);
  let info='';
  try{const c=await gh('/commits?sha='+encodeURIComponent(conf.branch)+'&path='+encodeURIComponent(conf.dir)+'&per_page=1');if(c[0]){const d=new Date(c[0].commit.committer.date);info=(d.getMonth()+1)+'月'+d.getDate()+'日 '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+' のコミット「'+c[0].commit.message.split('\n')[0].slice(0,40)+'」';}}catch(e){}
  return {files:out,info};
 }
 
-// ---- CSV を読む（" で囲んだ改行・カンマに対応） ----
+// ---- CSV を読む（" で囲んだ改行・カンマに対応）。直すときのために、各セルが元の文のどこにあるかも覚える ----
 function csv(t){
- t=t.replace(/^﻿/,'');const rows=[];let row=[],f='',i=0,qd=false;
+ const rows=[];let row=[],f='',i=t.charCodeAt(0)===0xFEFF?1:0,qd=false,fs=i,fq=false;
+ const end=e=>{row.push({v:f,s:fs,e,q:fq});f='';fq=false;};
  for(;i<t.length;i++){const c=t[i];
   if(qd){if(c==='"'){if(t[i+1]==='"'){f+='"';i++;}else qd=false;}else f+=c;}
-  else if(c==='"')qd=true;else if(c===','){row.push(f);f='';}
-  else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f='';}
+  else if(c==='"'){qd=true;fq=true;}else if(c===','){end(i);fs=i+1;}
+  else if(c==='\n'||c==='\r'){end(i);rows.push(row);row=[];if(c==='\r'&&t[i+1]==='\n')i++;fs=i+1;}
   else f+=c;}
- if(f!==''||row.length){row.push(f);rows.push(row);}
- const head=(rows.shift()||[]).map(s=>s.trim());
- return {head,rows:rows.filter(r=>r.some(x=>x.trim()!=='')).map(r=>Object.fromEntries(head.map((h,j)=>[h,(r[j]??'').replace(/\\n/g,'\n')])))};
+ if(f!==''||row.length){end(t.length);rows.push(row);}
+ const head=(rows.shift()||[]).map(x=>x.v.trim());
+ return {text:t,head,rows:rows.filter(r=>r.some(x=>x.v.trim()!=='')).map(r=>{const o=Object.fromEntries(head.map((h,j)=>[h,(v=>v.includes('\n')?v:v.replace(/\\n/g,'\n'))(r[j]?.v??'')]));Object.defineProperty(o,'_f',{value:r});return o;})};
+}
+// 1つのセルだけを書き換えた文を返す（ほかの文字は1文字も変えない）
+function setCell(text,row,ci,val){
+ const fd=row._f[ci],real=fd&&fd.v.includes('\n');
+ let v=real?val:val.replace(/\r?\n/g,'\\n');
+ if(fd&&val===(real?fd.v:fd.v.replace(/\\n/g,'\n')))return text;
+ if(fd?.q||/[",\n\r]/.test(v))v='"'+v.replace(/"/g,'""')+'"';
+ if(fd)return text.slice(0,fd.s)+v+text.slice(fd.e);
+ const last=row._f[row._f.length-1];return text.slice(0,last.e)+','.repeat(ci-row._f.length+1)+v+text.slice(last.e);
 }
 
 // ---- 話題 ----
@@ -144,31 +169,76 @@ function build(files){
  for(const p of Object.keys(T).sort()){
   const stem=p.replace(/\.csv$/,''),t=T[p];
   if(stem==='columns_help')continue;
-  if(stem==='settings'){t.rows.forEach(r=>E.push({k:'s',g:sgroup(r.key),f:p,id:r.key,v:r.value,h:r.note||''}));continue;}
-  if(p.startsWith('events/')){t.rows.forEach((r,i)=>E.push({k:'e',g:'text',f:p,id:(r.label?r.label+' ':'')+r.command,v:[r.a1,r.a2,r.a3,r.a4].filter(Boolean).join(' / '),h:r.note||''}));continue;}
-  if(stem.startsWith('text_')){t.rows.forEach(r=>E.push({k:'t',g:'text',f:p,id:r.id,v:r.text,h:r.where||''}));continue;}
+  if(stem==='settings'){t.rows.forEach((r,ri)=>E.push({k:'s',g:sgroup(r.key),f:p,id:r.key,v:r.value,h:r.note||'',ri,ci:t.head.indexOf('value')}));continue;}
+  if(p.startsWith('events/')){t.rows.forEach((r,i)=>E.push({k:'e',g:'text',f:p,id:(r.label?r.label+' ':'')+r.command,v:[r.a1,r.a2,r.a3,r.a4].filter(Boolean).join(' / '),h:r.note||'',ri:i}));continue;}
+  if(stem.startsWith('text_')){t.rows.forEach((r,ri)=>E.push({k:'t',g:'text',f:p,id:r.id,v:r.text,h:r.where||'',ri}));continue;}
   const g=FILEG[stem]||'other';
   t.head.forEach(c=>{if(!c)return;const ex=(t.rows.find(r=>r[c]!=='')||{})[c]||'';E.push({k:'c',g,f:p,id:c,v:ex,h:help[stem+'|'+c]??''});});
-  const rc=ROWS[stem];if(rc)t.rows.forEach(r=>E.push({k:'r',g,f:p,id:r[rc[0]],v:r[rc[1]]||'',h:rc[2]?r[rc[2]]||'':''}));
+  const rc=ROWS[stem];if(rc)t.rows.forEach((r,ri)=>E.push({k:'r',g,f:p,id:r[rc[0]],v:r[rc[1]]||'',h:rc[2]?r[rc[2]]||'':'',ri}));
  }
  E.forEach(e=>e.all=(e.id+' '+e.v+' '+e.h+' '+e.f).toLowerCase());
  // ダンジョンの早見
  const en={};(T['enemies.csv']?.rows||[]).forEach(r=>en[r.id]=r.name||r.id);
  const ar={};(T['areas.csv']?.rows||[]).forEach(r=>ar[r.id]=r.name||r.id);
  const fl=T['floors.csv']?.rows||[];
- const Dg=(T['dungeons.csv']?.rows||[]).map(d=>{
-  const rows=fl.filter(r=>r.dungeon===d.id).sort((a,b)=>+a.floor-+b.floor).map(r=>{const ids=r.enemies.split(/[;|]/).map(s=>s.trim()).filter(Boolean);return {n:+r.floor,ar:ar[r.area]||r.area,e:r.enemyCount,i:r.itemCount,t:r.trapCount,m:r.maxRooms||'',s:r.size||'',sp:r.spawnTurn||'',r:[...new Set(ids)].map(x=>en[x]||x).join('、')};});
+ const Dg=(T['dungeons.csv']?.rows||[]).map((d,di)=>{
+  const rows=fl.filter(r=>r.dungeon===d.id).sort((a,b)=>+a.floor-+b.floor).map(r=>{const ids=r.enemies.split(/[;|]/).map(s=>s.trim()).filter(Boolean);return {ri:fl.indexOf(r),n:+r.floor,ar:ar[r.area]||r.area,e:r.enemyCount,i:r.itemCount,t:r.trapCount,m:r.maxRooms||'',s:r.size||'',sp:r.spawnTurn||'',r:[...new Set(ids)].map(x=>en[x]||x).join('、')};});
   const bands=[];
   rows.forEach(r=>{const b=bands[bands.length-1];const key=[r.ar,r.e,r.i,r.t,r.m,r.s,r.sp].join('|');if(b&&b.key===key&&b.b===r.n-1){b.b=r.n;b.list.push(r);}else bands.push({key,a:r.n,b:r.n,ar:r.ar,e:r.e,i:r.i,t:r.t,m:r.m,s:r.s,sp:r.sp,list:[r]});});
   bands.forEach(b=>{const all=[];b.list.forEach(r=>r.r.split('、').forEach(x=>{if(x&&!all.includes(x))all.push(x);}));b.r=all.join('、');b.pf=new Set(b.list.map(r=>r.r)).size>1?b.list.map(r=>[r.n,r.r]):[];});
-  return {id:d.id,n:d.name,d:d.description||'',p:LBL.filter(([k])=>d[k]!==undefined&&d[k]!==''&&d[k]!=='0').map(([k,l])=>[l,d[k]]),b:bands};
+  return {di,id:d.id,n:d.name,d:d.description||'',p:LBL.filter(([k])=>d[k]!==undefined&&d[k]!==''&&d[k]!=='0').map(([k,l])=>[l,d[k]]),b:bands};
  });
- return {e:E,d:Dg};
+ return {e:E,d:Dg,T,help};
 }
 
 const gname=Object.fromEntries(G.map(g=>[g[0],g[1]]));
 const hi=(t,ws)=>{let s=esc(t);ws.forEach(w=>{const e=esc(w).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');s=s.replace(new RegExp(e,'gi'),m=>'<mark>'+m+'</mark>');});return s;};
-function item(e,ws=[]){return '<div class="it"><div class="top">'+(ws.length?'<span class="tag">'+TAG[e.k]+'</span>':'')+'<span class="id">'+hi(e.id,ws)+'</span>'+(e.v!==''?'<span class="v">'+(e.k==='c'?'例：':e.k==='s'?'＝ ':'')+hi(e.v,ws)+'</span>':'')+'<span class="f">'+esc(e.f)+'</span></div>'+(e.h?'<div class="h">'+hi(e.h,ws)+'</div>':(e.k==='c'?'<div class="h no">（説明なし）</div>':''))+'</div>';}
+function item(e,ws=[]){
+ const ed=EDIT&&e.ri!==undefined&&e.k!=='c';
+ const val=e.k==='s'&&ed?'<input class="ein" data-k="'+esc(e.f+'|'+e.ri+'|'+e.ci)+'" value="'+esc(cur(e.f,e.ri,e.ci))+'" aria-label="'+esc(e.id)+'">':(e.v!==''?'<span class="v">'+(e.k==='c'?'例：':e.k==='s'?'＝ ':'')+hi(e.v,ws)+'</span>':'');
+ return '<div class="it"><div class="top">'+(ws.length?'<span class="tag">'+TAG[e.k]+'</span>':'')+'<span class="id">'+hi(e.id,ws)+'</span>'+val+'<span class="f">'+esc(e.f)+'</span>'+(ed&&e.k!=='s'?'<a class="edl" href="'+rowHref(e.f,e.ri)+'">直す</a>':'')+'</div>'+(e.h?'<div class="h">'+hi(e.h,ws)+'</div>':(e.k==='c'?'<div class="h no">（説明なし）</div>':''))+'</div>';}
+// ---- 直す ----
+let EDIT=false;const P=new Map();   // 直しかけ：「ファイル|行|列」→ 新しい値
+const rowHref=(f,ri)=>'#e-'+encodeURIComponent(f)+'~'+ri;
+const orig=(f,ri,ci)=>{const t=D.T[f],r=t&&t.rows[ri];return r?r[t.head[ci]]??'':''};
+const cur=(f,ri,ci)=>{const k=f+'|'+ri+'|'+ci;return P.has(k)?P.get(k):orig(f,ri,ci)};
+function setP(k,v){const [f,ri,ci]=k.split('|');if(v===orig(f,+ri,+ci))P.delete(k);else P.set(k,v);bar();}
+function bar(){const b=document.getElementById('pend');b.hidden=!P.size;document.getElementById('pn').textContent='直しかけ '+P.size+' 件';document.getElementById('edit').textContent=EDIT?'直すのをやめる':'直す';}
+function rowEdit(f,ri){
+ const t=D.T[f],r=t&&t.rows[ri];if(!r)return home();
+ const stem=f.replace(/\.csv$/,''),hk=stem.startsWith('text_')?'text_*':stem;
+ let h='<a class="back" href="javascript:history.back()">← もどる</a><h2>'+esc(f)+' の行を直す</h2><p class="desc">'+esc(t.head.slice(0,2).map(c=>r[c]).filter(Boolean).join('　'))+'</p>';
+ h+=t.head.map((c,ci)=>{if(!c)return '';const v=cur(f,ri,ci),long=v.includes('\n')||v.length>40,k=esc(f+'|'+ri+'|'+ci),id='c'+ci;
+  return '<div class="it"><label class="id" for="'+id+'">'+esc(c)+'</label>'+(D.help[hk+'|'+c]?'<div class="h">'+esc(D.help[hk+'|'+c])+'</div>':'')+(long?'<textarea id="'+id+'" class="ein" data-k="'+k+'" rows="3">'+esc(v)+'</textarea>':'<input id="'+id+'" class="ein" data-k="'+k+'" value="'+esc(v)+'">')+'</div>';}).join('');
+ view.innerHTML=h;
+}
+function review(msg){
+ if(!P.size){view.innerHTML='<a class="back" href="#">← 話題の一覧</a><p class="cnt">直しかけはありません。</p>'+(msg?'<p class="desc">'+esc(msg)+'</p>':'');return;}
+ const ks=[...P.keys()];const files=[...new Set(ks.map(k=>k.split('|')[0]))];
+ let h='<a class="back" href="#">← 話題の一覧</a><h2>直したところを確かめる</h2>'+(msg?'<p class="err">'+esc(msg)+'</p>':'')+'<p class="desc">保存すると、ファイルごとに GitHub へコミットします。手元の Unity には、次に取り込んだとき（pull）に入り、Excel も Unity が作り直します。</p>';
+ h+=files.map(f=>'<h3>'+esc(f)+'</h3>'+ks.filter(k=>k.startsWith(f+'|')).map(k=>{const [,ri,ci]=k.split('|'),t=D.T[f],r=t.rows[ri];return '<div class="it"><div class="top"><span class="id">'+esc(r[t.head[0]])+'</span><span class="f">'+esc(t.head[ci])+'</span><a class="edl" href="'+rowHref(f,ri)+'">直す</a></div><div class="h">'+esc(orig(f,+ri,+ci)||'（空）')+'　→　<b class="v">'+esc(P.get(k)||'（空）')+'</b></div></div>';}).join('')).join('');
+ h+='<p><button id="save" type="button">GitHub に保存</button> <button id="drop" type="button">直しかけを消す</button></p>';
+ view.innerHTML=h;
+ document.getElementById('save').onclick=saveAll;
+ document.getElementById('drop').onclick=()=>{if(confirm('直しかけを全部消しますか？')){P.clear();bar();review();}};
+}
+async function saveAll(){
+ if(LOCAL)return review('ローカルで開いているので保存しません（確認用）');
+ const btn=document.getElementById('save');btn.disabled=true;btn.textContent='保存中…';
+ const files=[...new Set([...P.keys()].map(k=>k.split('|')[0]))];let n=0;
+ try{
+  for(const f of files){
+   const t=D.T[f];const ks=[...P.keys()].filter(k=>k.startsWith(f+'|'));
+   const ed=ks.map(k=>{const [,ri,ci]=k.split('|').map(Number);const row=t.rows[ri],fd=row._f[ci];return {row,ci,pos:fd?fd.s:row._f[row._f.length-1].e,k,ri};}).sort((a,b)=>b.pos-a.pos);
+   let text=t.text;ed.forEach(x=>{text=setCell(text,x.row,x.ci,P.get(x.k));});
+   const first=ed[ed.length-1],msg='wiki で '+f+' を直した：'+ed.slice().reverse().map(x=>(x.row[t.head[0]]||'')+' の '+t.head[x.ci]+' を '+(orig(f,x.ri,x.ci)||'空')+'→'+(P.get(x.k)||'空')).join('、').slice(0,200);
+   await putFile(f,text,msg);n++;
+   const files2={};for(const p in D.T)files2[p]=D.T[p].text;files2[f]=text;
+   ks.forEach(k=>P.delete(k));D=build(files2);bar();
+  }
+  review('保存しました（コミット '+n+' 個）。');
+ }catch(e){review('保存できませんでした：'+e.message+(n?'（'+n+' ファイルは保存済み）':''));}
+}
 const dlinks=ds=>'<div class="dg">'+ds.map(d=>'<a href="#d-'+esc(d.id)+'">'+esc(d.n)+'</a>').join('')+'</div>';
 function home(){
  let h='<div class="hero"><h2>ダンジョンの早見</h2><p class="desc">階ごとの敵の数・道具・ワナ・出る敵と、ダンジョンのルール</p>'+dlinks(D.d)+'</div>';
@@ -191,8 +261,9 @@ function dungeon(id){
  const d=D.d.find(x=>x.id===id);if(!d)return home();
  let h='<a class="back" href="#">← 話題の一覧</a><h2>'+esc(d.n)+' <span class="tag">'+esc(d.id)+'</span></h2>'+(d.d?'<p class="desc">'+esc(d.d)+'</p>':'');
  h+='<dl class="props">'+d.p.map(p=>'<dt>'+esc(p[0])+'</dt><dd>'+esc(p[1])+'</dd>').join('')+'</dl>';
+ if(EDIT)h+='<p><a class="edl" href="'+rowHref('dungeons.csv',d.di)+'">このダンジョンの設定を直す</a></p>';
  h+='<h3>階ごと（floors.csv）</h3><p class="desc">中身が同じ階はまとめています。敵の数は着いたときの数で、時間でさらに湧きます。</p>';
- h+=d.b.map(b=>'<div class="band"><span class="fl">'+(b.a===b.b?b.a+'階':b.a+'〜'+b.b+'階')+'</span><span class="ar">'+esc(b.ar)+'</span><div class="nums"><span>敵 <b>'+esc(b.e)+'</b></span><span>道具 <b>'+esc(b.i)+'</b></span><span>ワナ <b>'+esc(b.t)+'</b></span>'+(b.m?'<span>部屋数 '+esc(b.m)+'</span>':'')+(b.s&&b.s!=='1'?'<span>広さ ×'+esc(b.s)+'</span>':'')+(b.sp?'<span>湧き '+esc(b.sp)+'ターン</span>':'')+'</div><div class="ro">出る敵：'+esc(b.r||'（なし）')+'</div>'+(b.pf.length?'<details><summary>階ごとの出る敵</summary>'+b.pf.map(x=>'<div class="it"><span class="id">'+x[0]+'階</span> <span class="ro">'+esc(x[1])+'</span></div>').join('')+'</details>':'')+'</div>').join('');
+ h+=d.b.map(b=>'<div class="band"><span class="fl">'+(b.a===b.b?b.a+'階':b.a+'〜'+b.b+'階')+'</span><span class="ar">'+esc(b.ar)+'</span><div class="nums"><span>敵 <b>'+esc(b.e)+'</b></span><span>道具 <b>'+esc(b.i)+'</b></span><span>ワナ <b>'+esc(b.t)+'</b></span>'+(b.m?'<span>部屋数 '+esc(b.m)+'</span>':'')+(b.s&&b.s!=='1'?'<span>広さ ×'+esc(b.s)+'</span>':'')+(b.sp?'<span>湧き '+esc(b.sp)+'ターン</span>':'')+'</div><div class="ro">出る敵：'+esc(b.r||'（なし）')+'</div>'+(EDIT?'<div class="dg">'+b.list.map(r=>'<a href="'+rowHref('floors.csv',r.ri)+'">'+r.n+'階を直す</a>').join('')+'</div>':'')+(b.pf.length?'<details><summary>階ごとの出る敵</summary>'+b.pf.map(x=>'<div class="it"><span class="id">'+x[0]+'階</span> <span class="ro">'+esc(x[1])+'</span></div>').join('')+'</details>':'')+'</div>').join('');
  view.innerHTML=h;
 }
 function search(ws){
@@ -207,7 +278,7 @@ function search(ws){
 function setup(msg){
  view.innerHTML='<div class="setup"><h2>接続の設定</h2>'+(msg?'<p class="err">'+esc(msg)+'</p>':'')+
  '<p class="desc">表は非公開のリポジトリから、開くたびに読みます。読むための鍵（トークン）は、この端末のブラウザにだけ保存されます。</p>'+
- '<ol><li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub のトークンを作るページ</a>を開く</li><li>Repository access で「Only select repositories」を選び、表のあるリポジトリだけを選ぶ</li><li>Permissions の Contents を「Read-only」にして作る</li><li>出てきた文字（github_pat_…）を下に貼る</li></ol>'+
+ '<ol><li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub のトークンを作るページ</a>を開く</li><li>Repository access で「Only select repositories」を選び、表のあるリポジトリだけを選ぶ</li><li>Permissions の Contents を「Read-only」にして作る（wiki から表を直すなら「Read and write」）</li><li>出てきた文字（github_pat_…）を下に貼る</li></ol>'+
  '<form id="sf"><label for="s-token">トークン</label><input id="s-token" type="password" autocomplete="off" value="'+esc(conf.token)+'">'+
  '<label for="s-repo">リポジトリ（持ち主/名前）</label><input id="s-repo" value="'+esc(conf.repo)+'">'+
  '<label for="s-branch">ブランチ</label><input id="s-branch" value="'+esc(conf.branch)+'">'+
@@ -221,7 +292,7 @@ function route(){
  if(ws.length)return search(ws);
  go(location.hash.slice(1));
 }
-function go(hs){if(!D)return;if(hs.startsWith('t-'))topic(hs.slice(2));else if(hs.startsWith('d-'))dungeon(hs.slice(2));else home();}
+function go(hs){if(!D)return;if(hs==='review')return review();if(hs.startsWith('e-')){const m=hs.slice(2).split('~');return rowEdit(decodeURIComponent(m[0]),+m[1]);}if(hs.startsWith('t-'))topic(hs.slice(2));else if(hs.startsWith('d-'))dungeon(hs.slice(2));else home();}
 async function start(){
  if(!LOCAL&&!conf.token)return setup();
  view.innerHTML='<p class="cnt">GitHub から表を読み込み中…</p>';stamp.textContent='';
@@ -233,8 +304,12 @@ document.addEventListener('click',ev=>{const a=ev.target.closest('a[href^="#"]')
 q.addEventListener('input',route);
 window.addEventListener('hashchange',()=>{q.value='';route();window.scrollTo(0,0);});
 document.getElementById('home').addEventListener('click',()=>{q.value='';try{history.replaceState(null,'','#');}catch(e){}route();});
-document.getElementById('reload').addEventListener('click',start);
+document.getElementById('reload').addEventListener('click',()=>{if(P.size&&!confirm('直しかけ（'+P.size+' 件）が消えます。読み直しますか？'))return;P.clear();bar();start();});
+document.getElementById('edit').addEventListener('click',()=>{EDIT=!EDIT;bar();route();});
+document.addEventListener('input',ev=>{const el=ev.target.closest('.ein');if(el)setP(el.dataset.k,el.value);});
+window.addEventListener('beforeunload',ev=>{if(P.size){ev.preventDefault();ev.returnValue='';}});
 document.getElementById('conf').addEventListener('click',()=>{D=null;setup();});
+if(LOCAL)window.__wiki={csv,setCell,P,get D(){return D}};
 start();
 }
 </script></body></html>
