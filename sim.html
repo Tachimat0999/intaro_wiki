@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>バランスシミュレーター</title>
+<meta name="robots" content="noindex">
+<style>
+:root{color-scheme:dark;--bg:#1e1a17;--card:#2a2420;--card2:#332c26;--ink:#efe8de;--sub:#b3a797;--acc:#ffd27a;--line:#3d352e;--good:#8fd18a;--warn:#ffc46b;--bad:#ff8a7a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,sans-serif;overflow-x:clip}
+.bar{position:sticky;top:0;z-index:2;background:var(--bg);padding:10px 12px;border-bottom:1px solid var(--line)}
+.row{display:flex;gap:10px;align-items:center;max-width:960px;margin:0 auto;flex-wrap:wrap}
+.bar h1{font-size:16px;font-weight:600;margin:0;white-space:nowrap}
+.bar a{color:var(--sub);font-size:14px;text-decoration:none;padding:6px 0}
+.tabs{display:flex;gap:6px;margin-left:auto}
+.tabs button{font:inherit;font-size:14px;background:var(--card);color:var(--sub);border:1px solid var(--line);border-radius:999px;padding:6px 14px;min-height:38px;cursor:pointer}
+.tabs button[aria-pressed=true]{background:#5a4730;color:var(--ink);border-color:#5a4730}
+.wrap{padding:12px 12px 40px;max-width:960px;margin:0 auto}
+.card{background:var(--card);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.card h2{font-size:14px;color:var(--acc);margin:0 0 8px;font-weight:600}
+.form{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px 12px}
+.form label{display:flex;flex-direction:column;font-size:12px;color:var(--sub);gap:3px}
+.form label.chk{flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--ink);min-height:40px}
+select,input[type=number]{font:inherit;font-size:16px;padding:7px 10px;border-radius:8px;border:1px solid #6a5d50;background:#1e1a17;color:var(--ink);min-height:40px;width:100%}
+input[type=checkbox]{width:20px;height:20px;accent-color:#c9a24a}
+select:focus-visible,input:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.stats{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--sub);margin-top:10px}
+.stats b{color:var(--acc);font-size:17px;font-variant-numeric:tabular-nums;margin-left:4px}
+.tw{overflow-x:auto;border-radius:10px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 10px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+th{font-size:12px;color:var(--sub);font-weight:500;position:sticky;top:0;background:var(--card2);cursor:pointer;user-select:none}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--card)}
+th:first-child{background:var(--card2);z-index:1}
+tbody tr:hover td{background:#342c25}
+td.n{color:var(--sub);font-size:12px}
+.ab{font-size:11px;padding:1px 6px;border-radius:6px;background:var(--line);color:var(--sub);margin-left:6px}
+.g{color:var(--good)}.w{color:var(--warn)}.b{color:var(--bad)}
+.meter{display:inline-block;width:60px;height:8px;border-radius:4px;background:var(--line);vertical-align:middle;margin-right:6px;overflow:hidden}
+.meter i{display:block;height:100%}
+.note{font-size:12px;color:var(--sub);margin:8px 2px 0;line-height:1.7}
+.big{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.big div{background:var(--card2);border-radius:10px;padding:10px 12px}
+.big span{display:block;font-size:12px;color:var(--sub)}
+.big b{font-size:22px;font-variant-numeric:tabular-nums}
+.big small{display:block;font-size:12px;color:var(--sub)}
+.st{font-size:12px;color:#8d8275;margin-top:20px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.st button{font:inherit;font-size:14px;background:#5a4730;color:var(--ink);border:0;border-radius:8px;padding:8px 14px;min-height:40px;cursor:pointer}
+.err{color:var(--bad);white-space:pre-wrap}
+.err a{color:var(--acc)}
+</style></head><body>
+<div class="bar"><div class="row"><h1>バランスシミュレーター</h1><a href="./">← 表の設定 wiki</a>
+<div class="tabs" role="group" aria-label="見方"><button type="button" data-tab="floor" aria-pressed="true">階の敵</button><button type="button" data-tab="duel" aria-pressed="false">1対1</button><button type="button" data-tab="weapon" aria-pressed="false">武器くらべ</button></div></div></div>
+<div class="wrap">
+<div class="card"><h2>主人公</h2><div class="form">
+ <label>レベル<input id="lv" type="number" min="1" max="99" value="1"></label>
+ <label>最大HP（空なら表どおり）<input id="hp" type="number" min="1" placeholder=""></label>
+ <label>ちから<input id="str" type="number" min="0" max="99" value="5"></label>
+ <label>武器<select id="wp"></select></label>
+ <label>武器の強化値<input id="wpp" type="number" value="0"></label>
+ <label>盾<select id="sh"></select></label>
+ <label>盾の強化値<input id="shp" type="number" value="0"></label>
+ <label class="chk"><input id="pow" type="checkbox">一時強化</label>
+</div>
+<div class="stats"><span>攻撃力<b id="oAtk"></b></span><span>防御力<b id="oDef"></b></span><span>最大HP<b id="oHp"></b></span><span>このレベルまでの経験値<b id="oExp"></b></span><span>命中<b id="oHit"></b></span></div>
+</div>
+<div class="card" id="where"><h2>場所</h2><div class="form">
+ <label>ダンジョン<select id="dg"></select></label>
+ <label id="flL">階<select id="fl"></select></label>
+ <label id="enL">敵<select id="en"></select></label>
+ <label>試す回数<select id="runs"><option>500</option><option selected>2000</option><option>10000</option></select></label>
+</div><p class="note" id="dgNote"></p></div>
+<div id="out"></div>
+<p class="note">計算はゲームのコード（Game.cs の PAtk・Dmg・EnemyDmg・Attack・EnemyAttack）と同じ式：攻撃力 ＝（基本攻撃力＋レベル＋武器の強さ＋強化値）× ちから倍率／ダメージ ＝ 攻撃力 × defRate<sup>防御力</sup> × 乱数（1±dmgRand）、最低1。<br>
+1対1の勝率は、となりのマスで向き合って主人公が先に殴り、交互に攻撃したときの結果（自然回復・道具・敵の特殊な能力は入れていない。倍速の敵だけは1ターンに2回攻撃する）。印は武器の固有の印（突・会・鬼 など）だけを見る。</p>
+<div class="st"><span id="stamp"></span><button id="reload" type="button">読み直す</button></div>
+</div>
+<script>
+{
+// ---- 接続の設定は wiki と同じ（この端末のブラウザに保存してあるものを使う） ----
+const DEF={repo:'Tachimat0999/intaro_game',branch:'master',dir:'Assets/YomijiWatari/Tables',token:''};
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const conf=Object.assign({},DEF,load('wiki-conf',{}));
+const LOCAL=/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+const NEED=['enemies.csv','items.csv','exp.csv','settings.csv','floors.csv','dungeons.csv'];
+const $=id=>document.getElementById(id);
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+async function gh(path,raw){
+ const r=await fetch('https://api.github.com/repos/'+conf.repo+path,{headers:{Authorization:'Bearer '+conf.token,Accept:raw?'application/vnd.github.raw':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},cache:'no-store'});
+ if(!r.ok){const m={401:'トークンが正しくないか、期限が切れています',403:'トークンにこのリポジトリを読む権限がないか、回数の上限です',404:'リポジトリかフォルダが見つかりません'}[r.status]||'';throw new Error('GitHub '+r.status+' '+m);}
+ return raw?r.text():r.json();
+}
+async function fetchAll(){
+ const out={};
+ if(LOCAL){await Promise.all(NEED.map(async p=>{out[p]=await (await fetch('Tables/'+p,{cache:'no-store'})).text();}));return {files:out,info:'ローカルのファイル'};}
+ // wiki のキャッシュ（sha → 中身）を一緒に使う。変わっていない表は読み直さない
+ const cache=load('wiki-cache',{});
+ const top=await gh('/contents/'+conf.dir+'?ref='+encodeURIComponent(conf.branch));
+ let fresh=0;
+ await Promise.all(NEED.map(async p=>{const f=top.find(x=>x.name===p);if(!f)throw new Error(p+' が見つかりません');if(cache[f.sha]==null){cache[f.sha]=await gh('/git/blobs/'+f.sha,true);fresh++;}out[p]=cache[f.sha];}));
+ save('wiki-cache',cache);
+ return {files:out,info:'GitHub から読みました（新しく読んだ表 '+fresh+' 個）'};
+}
+function csv(t){
+ const rows=[];let row=[],f='',i=t.charCodeAt(0)===0xFEFF?1:0,q=false;
+ for(;i<t.length;i++){const c=t[i];
+  if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++;}else q=false;}else f+=c;}
+  else if(c==='"')q=true;else if(c===','){row.push(f);f='';}
+  else if(c==='\n'||c==='\r'){row.push(f);f='';rows.push(row);row=[];if(c==='\r'&&t[i+1]==='\n')i++;}
+  else f+=c;}
+ if(f!==''||row.length){row.push(f);rows.push(row);}
+ const head=(rows.shift()||[]).map(x=>x.trim());
+ return rows.filter(r=>r.some(x=>x.trim()!=='')).map(r=>Object.fromEntries(head.map((h,j)=>[h,(r[j]??'').trim()])));
+}
+const num=(v,d=0)=>{const n=parseFloat(v);return isFinite(n)?n:d;};
+// C# の Mathf.RoundToInt と同じ（ちょうど .5 は偶数へ）
+const rti=x=>{const f=Math.floor(x),d=x-f;if(Math.abs(d-.5)<1e-9)return f%2===0?f:f+1;return Math.round(x);};
+
+let D=null;
+function build(files){
+ const S={};csv(files['settings.csv']).forEach(r=>S[r.key]=r.value);
+ const sf=(k,d)=>num(S[k],d);
+ const set={hitRate:sf('hitRate',.94),baseHp:sf('playerHp',15),baseAtk:sf('playerAtk',2),hpPerLv:sf('hpPerLv',4),hpCap:sf('hpCap',999),
+  strUp:sf('strUpRate',.05),strDown:sf('strDownRate',.1),powerMul:Math.max(1,sf('powerMul',1.8)),
+  enemyMinDmg:Math.min(1,Math.max(0,sf('enemyMinDmg',0))),defRate:Math.min(1,Math.max(.5,sf('defRate',.9375))),dmgRand:Math.min(.5,Math.max(0,sf('dmgRand',.125)))};
+ const exp=[];csv(files['exp.csv']).forEach(r=>exp[+r.level]=num(r.exp));
+ const enemies=csv(files['enemies.csv']).filter(r=>r.id).map(r=>({id:r.id,name:r.name,hp:num(r.hp),atk:num(r.atk),def:num(r.def),exp:num(r.exp),ability:r.ability,glyph:r.glyph,note:r.note}));
+ const items=csv(files['items.csv']).filter(r=>r.id);
+ const weapons=items.filter(r=>r.type==='weapon').map(r=>({id:r.id,name:r.name,atk:num(r.atk),reach:num(r.reach),pattern:r.pattern,hit:num(r.hit),crit:num(r.crit),critMul:num(r.critMul),seal:r.seal,satCost:num(r.satCost),minFloor:num(r.minFloor)}));
+ const shields=items.filter(r=>r.type==='shield').map(r=>({id:r.id,name:r.name,def:num(r.def),seal:r.seal,minFloor:num(r.minFloor)}));
+ const dungeons=csv(files['dungeons.csv']).filter(r=>r.id).map(r=>({id:r.id,name:r.name,diff:r.difficulty,enemyMul:num(r.enemyMul,1)||1,hpMul:num(r.hpMul,0)}));
+ const floors=csv(files['floors.csv']).filter(r=>r.dungeon).map(r=>({dungeon:r.dungeon,floor:+r.floor,enemies:r.enemies.split(';').map(s=>s.trim()).filter(Boolean),count:num(r.enemyCount)}));
+ return {set,exp,enemies,E:Object.fromEntries(enemies.map(e=>[e.id,e])),weapons,shields,dungeons,floors};
+}
+
+// ---- 主人公と敵の数値（ゲームと同じ式） ----
+function weaponProps(w){
+ const p={reach:1,crit:0,critMul:1.6,hit:0,oni:false,fan:false,back:false};
+ if(!w)return p;
+ p.reach=Math.max(1,w.reach);p.hit=w.hit;p.crit=w.crit;if(w.critMul>0)p.critMul=w.critMul;
+ switch(w.seal){case '突':p.reach=Math.max(p.reach,2);break;case '背':p.back=true;break;case '払':p.fan=true;break;case '会':p.crit=Math.max(p.crit,.2);break;case '鉤':p.reach=Math.max(p.reach,4);break;case '鬼':p.oni=true;break;}
+ return p;
+}
+function player(wid){
+ const s=D.set,lv=Math.max(1,Math.min(99,+$('lv').value||1)),str=Math.max(0,+$('str').value||0);
+ const w=D.weapons.find(x=>x.id===(wid??$('wp').value)),sh=D.shields.find(x=>x.id===$('sh').value);
+ const wpp=w?(+$('wpp').value||0):0,shp=sh?(+$('shp').value||0):0;
+ const strRate=str>=5?1+(str-5)*s.strUp:Math.max(.1,1-(5-str)*s.strDown);
+ const atk=Math.max(1,rti((s.baseAtk+lv+(w?Math.max(0,w.atk+wpp):0))*strRate));
+ const def=sh?Math.max(0,sh.def+shp):0;
+ const hpTbl=Math.min(s.hpCap,s.baseHp+(lv-1)*s.hpPerLv);
+ const hp=Math.max(1,+$('hp').value||hpTbl);
+ const wp=weaponProps(w);
+ return {lv,atk,def,hp,hpTbl,w,wp,hit:wp.hit>0?wp.hit:s.hitRate,power:$('pow').checked};
+}
+function dungeon(){return D.dungeons.find(d=>d.id===$('dg').value);}
+function enemyStats(e,dg){
+ const guard=e.ability==='guard',keeper=e.ability==='keeper';
+ const atkMul=guard?1:dg?Math.max(.1,dg.enemyMul):1;
+ const hp=dg&&dg.hpMul>0&&Math.abs(dg.hpMul-1)>1e-6&&!guard&&!keeper?Math.max(1,rti(e.hp*dg.hpMul)):e.hp;
+ return {hp,atk:Math.max(1,rti(e.atk*atkMul)),def:e.def,fast:e.ability==='fast'};
+}
+const isOni=e=>e.glyph==='鬼'||e.name.includes('鬼')||e.id.startsWith('onimusha');
+// ダメージ1回（乱数あり）
+function dmg(a,d,r){const s=D.set;return Math.max(1,rti(a*Math.pow(s.defRate,Math.max(0,d))*(1-s.dmgRand+r*2*s.dmgRand)));}
+function pHit(P,e,es){
+ let n=dmg(P.atk,es.def,Math.random());
+ if(P.power)n=Math.max(n+1,rti(n*D.set.powerMul));
+ if(P.wp.oni&&isOni(e))n=rti(n*1.5);
+ if(P.wp.crit>0&&Math.random()<P.wp.crit)n=Math.max(n+1,rti(n*P.wp.critMul));
+ return n;
+}
+function eHit(es,P){return Math.max(dmg(es.atk,P.def,Math.random()),rti(es.atk*D.set.enemyMinDmg));}
+function range(a,d){return [dmg(a,d,0),dmg(a,d,.5),dmg(a,d,1)];}
+function pRange(P,e,es){const f=n=>{if(P.power)n=Math.max(n+1,rti(n*D.set.powerMul));if(P.wp.oni&&isOni(e))n=rti(n*1.5);return n;};return range(P.atk,es.def).map(f);}
+function eRange(es,P){return range(es.atk,P.def).map(n=>Math.max(n,rti(es.atk*D.set.enemyMinDmg)));}
+
+// 1対1：主人公が先に殴り、交互に攻撃（倍速の敵は2回）
+function duel(P,e,es,runs){
+ let win=0,turnsW=0,hpLeft=0,hitsToKill=0,dmgTaken=0;const hr=D.set.hitRate;
+ for(let k=0;k<runs;k++){
+  let ph=P.hp,eh=es.hp,t=0,taken=0;
+  while(ph>0&&eh>0&&t<500){t++;
+   if(Math.random()<P.hit)eh-=pHit(P,e,es);
+   if(eh<=0)break;
+   for(let i=0;i<(es.fast?2:1)&&ph>0;i++)if(Math.random()<hr){const n=eHit(es,P);ph-=n;taken+=n;}
+  }
+  if(eh<=0){win++;turnsW+=t;hpLeft+=ph;dmgTaken+=taken;}
+ }
+ return {win:win/runs,turns:win?turnsW/win:NaN,hpLeft:win?hpLeft/win:0,taken:win?dmgTaken/win:NaN};
+}
+// 主人公だけが殴ったときの、倒すまでの平均の手数（外れも数える）
+function swings(P,e,es,runs){let s=0;for(let k=0;k<runs;k++){let h=es.hp,n=0;while(h>0&&n<999){n++;if(Math.random()<P.hit)h-=pHit(P,e,es);}s+=n;}return s/runs;}
+
+const pct=x=>Math.round(x*100)+'%';
+const cls=w=>w>=.97?'g':w>=.8?'w':'b';
+function meter(w){const c=w>=.97?'#8fd18a':w>=.8?'#ffc46b':'#ff8a7a';return '<span class="meter"><i style="width:'+Math.round(w*100)+'%;background:'+c+'"></i></span>';}
+const rng=r=>r[0]===r[2]?String(r[0]):r[0]+'〜'+r[2];
+const f1=x=>isFinite(x)?x.toFixed(1):'—';
+
+let TAB='floor',SORT=null;
+function sortable(head,rows,keyIdx){
+ // rows: [{cells:[html...],keys:[...]}]
+ if(SORT&&SORT.tab===TAB){const i=SORT.i,d=SORT.d;rows.sort((a,b)=>{const x=a.keys[i],y=b.keys[i];return (typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y),'ja'))*d;});}
+ return '<div class="tw"><table><thead><tr>'+head.map((h,i)=>'<th data-i="'+i+'" scope="col">'+h+(SORT&&SORT.tab===TAB&&SORT.i===i?(SORT.d>0?' ▲':' ▼'):'')+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.cells.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+}
+const abTag=e=>e.ability?'<span class="ab">'+esc(e.ability)+'</span>':'';
+
+function render(){
+ if(!D)return;
+ const P=player(),dg=dungeon(),runs=+$('runs').value;
+ $('oAtk').textContent=P.atk;$('oDef').textContent=P.def;$('oHp').textContent=P.hp+(+$('hp').value?'':'');$('oHit').textContent=pct(P.hit);
+ $('oExp').textContent=P.lv<=1?'0':D.exp[P.lv]!=null?D.exp[P.lv].toLocaleString():'—';
+ $('dgNote').textContent=dg?('敵の攻撃力 ×'+Math.max(.1,dg.enemyMul)+(dg.hpMul>0&&dg.hpMul!==1?'　敵のHP ×'+dg.hpMul:'')):'';
+ $('flL').hidden=TAB==='duel'||TAB==='weapon';$('enL').hidden=TAB==='floor';
+ const out=$('out');
+ if(TAB==='floor'){
+  const f=D.floors.find(x=>x.dungeon===$('dg').value&&x.floor===+$('fl').value);
+  if(!f){out.innerHTML='<p class="note">この階の表がありません。</p>';return;}
+  const list=[...new Set(f.enemies)].map(id=>D.E[id]).filter(Boolean);
+  const rows=list.map(e=>{const es=enemyStats(e,dg),r=duel(P,e,es,runs),pr=pRange(P,e,es),er=eRange(es,P);
+   const sw=swings(P,e,es,Math.min(runs,2000));
+   return {keys:[e.name,es.hp,es.atk,es.def,pr[1],sw,er[1],P.hp/er[1],r.win,r.taken,e.exp],cells:[esc(e.name)+abTag(e),es.hp,es.atk,es.def,rng(pr),f1(sw),rng(er)+(es.fast?' ×2':''),Math.ceil(P.hp/er[2])+'〜'+Math.ceil(P.hp/er[0]),'<span class="'+cls(r.win)+'">'+meter(r.win)+pct(r.win)+'</span>',f1(r.taken),e.exp]};});
+  const ws=rows.map(r=>r.keys[8]);
+  out.innerHTML='<div class="card"><div class="big"><div><span>この階の敵の種類</span><b>'+list.length+'</b><small>出る数 '+f.count+' 体（表の enemyCount）</small></div><div><span>いちばん勝ちにくい敵</span><b class="'+cls(Math.min(...ws))+'">'+pct(Math.min(...ws))+'</b><small>'+esc(rows[ws.indexOf(Math.min(...ws))]?.keys[0]||'')+'</small></div><div><span>平均の受けるダメージ（1体倒すまで）</span><b>'+f1(rows.reduce((a,r)=>a+r.keys[9],0)/Math.max(1,rows.length))+'</b><small>最大HP '+P.hp+' に対して</small></div></div></div>'+
+   sortable(['敵','HP','攻撃','防御','与ダメ','倒す手数','被ダメ','耐えられる回数','1対1の勝率','受けるダメ','経験値'],rows);
+ }else if(TAB==='duel'){
+  const e=D.E[$('en').value];if(!e)return;const es=enemyStats(e,dg),r=duel(P,e,es,runs),pr=pRange(P,e,es),er=eRange(es,P),sw=swings(P,e,es,runs);
+  // レベルごとの勝率
+  const lvRows=[];const lv0=+$('lv').value;
+  for(let L=1;L<=Math.min(99,Math.max(lv0+10,15));L++){$('lv').value=L;const Q=player();const d=duel(Q,e,es,Math.min(runs,2000));lvRows.push({keys:[L,Q.hp,Q.atk,d.win,d.taken,d.hpLeft],cells:[L+(L===lv0?' ←':''),Q.hp,Q.atk,'<span class="'+cls(d.win)+'">'+meter(d.win)+pct(d.win)+'</span>',f1(d.taken),f1(d.hpLeft)]});}
+  $('lv').value=lv0;
+  const saved=SORT;SORT=null;
+  out.innerHTML='<div class="card"><h2>'+esc(e.name)+abTag(e)+'</h2>'+(e.note?'<p class="note" style="margin:0 0 8px">'+esc(e.note)+'</p>':'')+
+   '<div class="big"><div><span>1対1の勝率</span><b class="'+cls(r.win)+'">'+pct(r.win)+'</b><small>勝つまで平均 '+f1(r.turns)+' ターン</small></div>'+
+   '<div><span>与えるダメージ（1回）</span><b>'+rng(pr)+'</b><small>敵のHP '+es.hp+' ／ 倒すまで平均 '+f1(sw)+' 回振る'+(P.wp.crit>0?'（会心 '+pct(P.wp.crit)+' ×'+P.wp.critMul+' 込み）':'')+'</small></div>'+
+   '<div><span>受けるダメージ（1回）</span><b>'+rng(er)+(es.fast?' ×2':'')+'</b><small>敵の攻撃力 '+es.atk+' ／ 最大HP '+P.hp+' で '+Math.ceil(P.hp/er[2])+'〜'+Math.ceil(P.hp/er[0])+' 回まで耐える</small></div>'+
+   '<div><span>勝ったときの残りHP</span><b>'+f1(r.hpLeft)+'</b><small>受けたダメージ 平均 '+f1(r.taken)+'</small></div></div></div>'+
+   '<div class="card" style="padding:0;background:none"><h2 style="margin:0 2px 6px">レベルごと（ほかの条件は同じ）</h2>'+sortable(['レベル','最大HP','攻撃力','勝率','受けるダメ','残りHP'],lvRows)+'</div>';
+  SORT=saved;
+ }else{
+  const e=D.E[$('en').value];if(!e)return;const es=enemyStats(e,dg);
+  const rows=[{id:'',name:'（素手）'},...D.weapons].map(w=>{const Q=player(w.id);const pr=pRange(Q,e,es),sw=swings(Q,e,es,Math.min(runs,2000)),r=duel(Q,e,es,Math.min(runs,2000));
+   const wd=D.weapons.find(x=>x.id===w.id);
+   return {keys:[w.name,wd?wd.atk:0,Q.atk,pr[1],sw,r.win,r.taken,wd?wd.minFloor:0],cells:[esc(w.name)+(wd&&wd.seal?'<span class="ab">'+esc(wd.seal)+'</span>':''),wd?wd.atk:0,Q.atk,rng(pr),f1(sw),'<span class="'+cls(r.win)+'">'+meter(r.win)+pct(r.win)+'</span>',f1(r.taken),wd?wd.minFloor:'']};});
+  out.innerHTML='<p class="note" style="margin:0 2px 8px">相手：'+esc(e.name)+'（HP '+es.hp+'・攻撃 '+es.atk+'・防御 '+es.def+'）。武器の強化値は上の入力のまま、盾も上のまま。</p>'+
+   sortable(['武器','強さ','攻撃力','与ダメ','倒す手数','勝率','受けるダメ','出る階'],rows);
+ }
+ out.querySelectorAll('th').forEach(th=>th.addEventListener('click',()=>{const i=+th.dataset.i;SORT=SORT&&SORT.tab===TAB&&SORT.i===i?{tab:TAB,i,d:-SORT.d}:{tab:TAB,i,d:i===0?1:-1};render();}));
+}
+
+function fillFloors(){
+ const fs=D.floors.filter(f=>f.dungeon===$('dg').value).map(f=>f.floor).sort((a,b)=>a-b);
+ const cur=+$('fl').value;$('fl').innerHTML=fs.map(n=>'<option value="'+n+'">'+n+'階</option>').join('');
+ if(fs.includes(cur))$('fl').value=cur;
+}
+function fillEnemies(){
+ // そのダンジョンに出る敵を先に、ほかはあとに
+ const inD=new Set(D.floors.filter(f=>f.dungeon===$('dg').value).flatMap(f=>f.enemies));
+ const cur=$('en').value;const a=D.enemies.filter(e=>inD.has(e.id)),b=D.enemies.filter(e=>!inD.has(e.id));
+ $('en').innerHTML=(a.length?'<optgroup label="このダンジョンに出る">'+a.map(e=>'<option value="'+esc(e.id)+'">'+esc(e.name)+'</option>').join('')+'</optgroup>':'')+'<optgroup label="ほかの敵">'+b.map(e=>'<option value="'+esc(e.id)+'">'+esc(e.name)+'</option>').join('')+'</optgroup>';
+ if(D.E[cur])$('en').value=cur;
+}
+const LS='sim-form';
+function saveForm(){save(LS,Object.fromEntries(['lv','hp','str','wp','wpp','sh','shp','dg','fl','en','runs'].map(k=>[k,$(k).value]).concat([['pow',$('pow').checked],['tab',TAB]])));}
+function setup(){
+ $('wp').innerHTML='<option value="">（なし）</option>'+D.weapons.map(w=>'<option value="'+esc(w.id)+'">'+esc(w.name)+'（'+w.atk+(w.seal?'・'+esc(w.seal):'')+'）</option>').join('');
+ $('sh').innerHTML='<option value="">（なし）</option>'+D.shields.map(w=>'<option value="'+esc(w.id)+'">'+esc(w.name)+'（'+w.def+(w.seal?'・'+esc(w.seal):'')+'）</option>').join('');
+ $('dg').innerHTML='<option value="">（倍率なし）</option>'+D.dungeons.map(d=>'<option value="'+esc(d.id)+'">'+esc(d.name)+(d.diff?'（'+esc(d.diff)+'）':'')+'</option>').join('');
+ const s=load(LS,{});
+ for(const k of ['lv','hp','str','wpp','shp','runs'])if(s[k]!=null)$(k).value=s[k];
+ for(const k of ['wp','sh','dg'])if(s[k]!=null&&[...$(k).options].some(o=>o.value===s[k]))$(k).value=s[k];
+ if(!s.dg&&D.dungeons[0])$('dg').value=D.dungeons[0].id;
+ $('pow').checked=!!s.pow;
+ fillFloors();if(s.fl)$('fl').value=s.fl;fillEnemies();if(s.en&&D.E[s.en])$('en').value=s.en;
+ setTab(s.tab||'floor');
+}
+function setTab(t){TAB=t;document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===t));render();}
+document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{setTab(b.dataset.tab);saveForm();}));
+let tm=0;
+document.querySelectorAll('input,select').forEach(el=>el.addEventListener(el.tagName==='SELECT'||el.type==='checkbox'?'change':'input',()=>{
+ if(el.id==='dg'){fillFloors();fillEnemies();}
+ saveForm();clearTimeout(tm);tm=setTimeout(render,150);
+}));
+async function start(){
+ if(!LOCAL&&!conf.token){$('out').innerHTML='<p class="err">接続の設定がまだです。<a href="./">表の設定 wiki</a> を開いて、「接続の設定」でトークンを保存してください（同じ設定を使います）。</p>';return;}
+ $('stamp').textContent='読み込み中…';
+ try{const r=await fetchAll();D=build(r.files);$('stamp').textContent=r.info;setup();}
+ catch(e){$('out').innerHTML='<p class="err">'+esc(e.message)+'</p>';$('stamp').textContent='';}
+}
+$('reload').addEventListener('click',start);
+start();
+}
+</script>
+</body></html>

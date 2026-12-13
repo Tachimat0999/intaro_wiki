@@ -42,6 +42,7 @@ details .it{background:var(--card2);margin:0 8px 6px}
 .cnt{font-size:13px;color:var(--sub);margin:0 0 8px}
 .st{font-size:12px;color:#8d8275;margin-top:24px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .st button,.setup button,#view button{font:inherit;font-size:14px;background:#5a4730;color:var(--ink);border:0;border-radius:8px;padding:8px 14px;min-height:40px;cursor:pointer}
+.st a.sim{font-size:14px;background:#5a4730;color:var(--acc);border-radius:8px;padding:8px 14px;min-height:40px;text-decoration:none;display:inline-flex;align-items:center}
 .st button:focus-visible,.setup button:focus-visible,#view button:focus-visible,.setup input:focus-visible{outline:2px solid var(--acc)}
 .setup{background:var(--card);border-radius:12px;padding:14px;max-width:560px}
 .setup label{display:block;font-size:13px;color:var(--sub);margin:10px 0 4px}
@@ -58,7 +59,7 @@ mark{background:#6b5a2a;color:inherit;border-radius:3px}
 </style></head><body>
 <div class="bar"><div class="row"><h1 id="home">表の設定 wiki</h1><input id="q" type="search" placeholder="検索：部屋　敵の数　身隠れ　mhRate" autocomplete="off"></div></div>
 <div class="wrap"><div id="view"><p class="cnt">読み込み中…</p></div>
-<div class="st"><span id="stamp"></span><button id="reload" type="button">読み直す</button><button id="edit" type="button">直す</button><button id="conf" type="button">接続の設定</button></div></div>
+<div class="st"><span id="stamp"></span><button id="reload" type="button">読み直す</button><button id="edit" type="button">直す</button><button id="conf" type="button">接続の設定</button><a class="sim" href="sim.html">バランスシミュレーター</a></div></div>
 <div id="pend" hidden><span id="pn"></span><a href="#review">確かめて保存</a></div>
 <script>
 {
