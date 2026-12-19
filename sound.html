@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>サウンドテスト</title>
+<meta name="robots" content="noindex">
+<style>
+:root{color-scheme:dark;--bg:#1e1a17;--card:#2a2420;--card2:#332c26;--ink:#efe8de;--sub:#b3a797;--acc:#ffd27a;--line:#3d352e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 12px 8px;border-bottom:1px solid var(--line)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+h1{font-size:16px;margin:0 8px 0 0;white-space:nowrap}
+h1 a{color:var(--sub);text-decoration:none;font-weight:400;font-size:13px;margin-left:8px}
+button{font:inherit;font-size:14px;background:#5a4730;color:var(--ink);border:0;border-radius:8px;padding:8px 12px;min-height:40px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc)}
+#stamp{font-size:12px;color:var(--sub)}
+.now{margin-top:8px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.now b{font-size:15px}.now small{color:var(--sub);font-size:12px;margin-left:6px}
+.prog{height:6px;background:#3d342b;border-radius:3px;margin:6px 0 4px;overflow:hidden}.prog i{display:block;height:100%;width:0;background:#c9a13a}
+.prog.intro i{background:#8a7f72}
+.tm{font-size:12px;color:var(--sub);font-variant-numeric:tabular-nums}
+.vol{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--sub)}.vol input{width:120px}
+ul{list-style:none;margin:0;padding:8px 12px 40px;max-width:720px}
+li{display:flex;gap:10px;align-items:center;padding:6px 10px;border-radius:8px;border:1px solid transparent;cursor:pointer}
+li:nth-child(even){background:#231e1a}
+li:hover{background:#2e2721}
+li.on{background:#4a3a28;border-color:#c9a13a}
+li .no{width:2.4em;color:var(--sub);font-size:12px;text-align:right;font-variant-numeric:tabular-nums}
+li .t{flex:1}li .t small{display:block;color:var(--sub);font-size:11px}
+li .st{font-size:12px;color:var(--sub);white-space:nowrap}
+li.hid .t{color:var(--sub)}
+.err{color:#ff9b8a;white-space:pre-wrap;padding:12px}
+</style></head><body>
+<div class="bar"><div class="row"><h1>サウンドテスト<a href="./">← 表の設定 wiki</a></h1>
+<button id="stop" type="button">止める</button>
+<label class="vol">音量<input id="vol" type="range" min="0" max="100" value="70" aria-label="音量"></label>
+<button id="reload" type="button">読み直す</button><span id="stamp"></span></div>
+<div class="now" id="now"><b>曲を選んでください</b><div class="prog" id="prog"><i></i></div><div class="tm" id="tm">&nbsp;</div></div></div>
+<ul id="out"><li>読み込み中…</li></ul>
+<script>
+{
+// 見るだけのページ。曲はゲームのリポジトリの Resources/Audio/BGM（ゲームが鳴らすのと同じファイル）、
+// 曲名と並びは Tables/bgm_titles.csv（ゲームのサウンドテストと同じ：order → id の自然な順。hidden=1 は下に分けて出す）。
+// 「曲名_intro」があれば、イントロのあとにループの部分を切れ目なくつなげて、ループの部分をくり返す（ゲームと同じ）。
+const DEF={repo:'Tachimat0999/intaro_game',branch:'master',dir:'Assets/YomijiWatari/Tables',token:''};
+const BGM='Assets/YomijiWatari/Resources/Audio/BGM';
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const conf=Object.assign({},DEF,load('wiki-conf',{}));
+const LOCAL=/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+const $=id=>document.getElementById(id);
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const H=raw=>({Authorization:'Bearer '+conf.token,Accept:raw?'application/vnd.github.raw':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'});
+async function gh(path,raw){
+ const r=await fetch('https://api.github.com/repos/'+conf.repo+path,{headers:H(raw),cache:'no-store'});
+ if(!r.ok){const m={401:'トークンが正しくないか、期限が切れています',403:'トークンにこのリポジトリを読む権限がないか、回数の上限です',404:'リポジトリかフォルダが見つかりません'}[r.status]||'';throw new Error('GitHub '+r.status+' '+m);}
+ return raw?r.text():r.json();
+}
+function csv(t){
+ const rows=[];let row=[],f='',i=t.charCodeAt(0)===0xFEFF?1:0,q=false;
+ for(;i<t.length;i++){const c=t[i];
+  if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++;}else q=false;}else f+=c;}
+  else if(c==='"')q=true;else if(c===','){row.push(f);f='';}
+  else if(c==='\n'||c==='\r'){row.push(f);f='';rows.push(row);row=[];if(c==='\r'&&t[i+1]==='\n')i++;}
+  else f+=c;}
+ if(f!==''||row.length){row.push(f);rows.push(row);}
+ const head=(rows.shift()||[]).map(x=>x.trim());
+ return rows.filter(r=>r.some(x=>x.trim()!=='')&&!r[0].trim().startsWith('#')).map(r=>Object.fromEntries(head.map((h,j)=>[h,(r[j]??'').trim()])));
+}
+// ゲームの NaturalCompare と同じ：数字の所は数として比べる
+const nat=(a,b)=>a.localeCompare(b,'ja',{numeric:true});
+
+// ---- 一覧 ----
+let FILES={},LIST=[];
+async function fetchList(){
+ let titles,files;
+ if(LOCAL){
+  titles=await (await fetch('Tables/bgm_titles.csv',{cache:'no-store'})).text();
+  files=(await (await fetch('BGM/files.json',{cache:'no-store'})).json()).map(n=>({name:n,sha:n,size:0}));
+ }else{
+  const top=await gh('/contents/'+conf.dir+'?ref='+encodeURIComponent(conf.branch));
+  const f=top.find(x=>x.name==='bgm_titles.csv');if(!f)throw new Error('bgm_titles.csv が見つかりません');
+  const cache=load('wiki-cache',{});if(cache[f.sha]==null){cache[f.sha]=await gh('/git/blobs/'+f.sha,true);save('wiki-cache',cache);}
+  titles=cache[f.sha];
+  files=(await gh('/contents/'+BGM+'?ref='+encodeURIComponent(conf.branch))).filter(x=>x.type==='file'&&/\.(wav|mp3|ogg)$/i.test(x.name));
+ }
+ FILES={};files.forEach(x=>{FILES[x.name.replace(/\.[^.]+$/,'')]=x;});
+ const rows=csv(titles).filter(r=>r.id&&FILES[r.id]);
+ const ord=r=>r.order!==''&&isFinite(+r.order)?+r.order:Infinity;
+ rows.sort((a,b)=>ord(a)-ord(b)||nat(a.id,b.id));
+ LIST=rows.filter(r=>r.hidden!=='1').concat(rows.filter(r=>r.hidden==='1'));
+}
+function render(){
+ if(!LIST.length){$('out').innerHTML='<li>曲がありません</li>';return;}
+ let n=0,h='';const vis=LIST.filter(r=>r.hidden!=='1').length;
+ LIST.forEach((r,i)=>{
+  if(i===vis)h+='<li style="cursor:default;color:var(--sub);font-size:12px;background:none">ゲームのサウンドテストには出さない曲（hidden=1）</li>';
+  const intro=FILES[r.id+'_intro'],mb=x=>x&&x.size?(x.size/1048576).toFixed(1):0,sz=(+mb(FILES[r.id]))+(+mb(intro));
+  h+='<li data-id="'+esc(r.id)+'" class="'+(r.hidden==='1'?'hid':'')+(r.id===cur?' on':'')+'"><span class="no">'+(r.hidden==='1'?'－':++n)+'</span><span class="t">'+esc(r.title||r.id)+'<small>'+esc(r.id)+(intro?'（イントロ＋ループ）':'（ループ）')+(sz?'　'+sz.toFixed(1)+'MB':'')+'</small></span><span class="st"></span></li>';
+ });
+ $('out').innerHTML=h;
+}
+
+// ---- 曲のファイル（Cache Storage に sha で覚える。2回目からはすぐ鳴る） ----
+async function getBuf(name,onp){
+ const x=FILES[name];if(!x)return null;
+ if(LOCAL){const r=await fetch('BGM/'+x.name);return await r.arrayBuffer();}
+ const key='https://wiki-bgm.invalid/'+x.sha;let c=null;
+ try{c=await caches.open('wiki-bgm');const m=await c.match(key);if(m)return await m.arrayBuffer();}catch(e){}
+ const r=await fetch('https://api.github.com/repos/'+conf.repo+'/git/blobs/'+x.sha,{headers:H(true)});
+ if(!r.ok)throw new Error('GitHub '+r.status+'（'+x.name+'）');
+ const total=x.size||+r.headers.get('content-length')||0,rd=r.body.getReader(),parts=[];let got=0;
+ for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;onp&&onp(got,total);}
+ const b=new Blob(parts);
+ try{c&&await c.put(key,new Response(b));}catch(e){}
+ return await b.arrayBuffer();
+}
+
+// ---- 鳴らす（Web Audio：イントロの終わりの時刻ちょうどにループの部分を始める） ----
+let ac=null,gain=null,srcs=[],cur=null,t0=0,introLen=0,loopLen=0,token=0;
+const vol=()=>{const v=+$('vol').value/100;return v*v;};
+function stopAll(){srcs.forEach(s=>{try{s.stop()}catch(e){}});srcs=[];}
+function mark(id,txt){const li=document.querySelector('li[data-id="'+CSS.escape(id)+'"]');if(li)li.querySelector('.st').textContent=txt;}
+async function play(id){
+ const my=++token;
+ if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();gain=ac.createGain();gain.connect(ac.destination);}
+ if(ac.state==='suspended')await ac.resume();
+ gain.gain.value=vol();
+ stopAll();if(cur)mark(cur,'');cur=id;introLen=loopLen=0;
+ document.querySelectorAll('li.on').forEach(l=>l.classList.remove('on'));
+ document.querySelector('li[data-id="'+CSS.escape(id)+'"]')?.classList.add('on');
+ const r=LIST.find(x=>x.id===id),hasIntro=!!FILES[id+'_intro'];
+ $('now').querySelector('b').textContent=r.title||id;
+ const sm=$('now').querySelector('small')||$('now').querySelector('b').insertAdjacentElement('afterend',document.createElement('small'));
+ sm.textContent='読み込み中…';mark(id,'読み込み中…');
+ try{
+  const dl={a:[0,0],b:[0,0]},show=()=>{const g=dl.a[0]+dl.b[0],t=dl.a[1]+dl.b[1];if(my===token&&t){const s=Math.floor(g/t*100)+'%';sm.textContent='読み込み中… '+s;mark(id,s);}};
+  const [ib,lb]=await Promise.all([hasIntro?getBuf(id+'_intro',(g,t)=>{dl.a=[g,t];show();}):null,getBuf(id,(g,t)=>{dl.b=[g,t];show();})]);
+  if(my!==token)return;
+  sm.textContent='準備中…';
+  const [ia,la]=await Promise.all([ib?ac.decodeAudioData(ib):null,ac.decodeAudioData(lb)]);
+  if(my!==token)return;
+  const at=ac.currentTime+0.1;introLen=ia?ia.duration:0;loopLen=la.duration;
+  if(ia){const s=ac.createBufferSource();s.buffer=ia;s.connect(gain);s.start(at);srcs.push(s);}
+  const s=ac.createBufferSource();s.buffer=la;s.loop=true;s.connect(gain);s.start(at+introLen);srcs.push(s);
+  t0=at;sm.textContent=hasIntro?'イントロ '+fmt(introLen)+' ＋ ループ '+fmt(loopLen):'ループ '+fmt(loopLen);mark(id,'♪');
+ }catch(e){if(my===token){sm.textContent='';mark(id,'');$('now').querySelector('b').textContent=e.message;cur=null;}}
+}
+const fmt=s=>{s=Math.max(0,s);return Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');};
+function tick(){
+ if(ac&&cur&&loopLen&&srcs.length){
+  const t=ac.currentTime-t0,p=$('prog');
+  if(t<introLen){p.classList.add('intro');p.firstChild.style.width=(t/introLen*100)+'%';$('tm').textContent='イントロ '+fmt(t)+' / '+fmt(introLen);}
+  else{const k=Math.floor((t-introLen)/loopLen),u=(t-introLen)-k*loopLen;p.classList.remove('intro');p.firstChild.style.width=(u/loopLen*100)+'%';$('tm').textContent='ループ '+fmt(u)+' / '+fmt(loopLen)+(k?'（'+(k+1)+'回目）':'');}
+ }
+ requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+$('out').addEventListener('click',e=>{const li=e.target.closest('li[data-id]');if(li)play(li.dataset.id);});
+$('stop').addEventListener('click',()=>{token++;stopAll();if(cur)mark(cur,'');cur=null;document.querySelectorAll('li.on').forEach(l=>l.classList.remove('on'));$('now').innerHTML='<b>曲を選んでください</b><div class="prog" id="prog"><i></i></div><div class="tm" id="tm">&nbsp;</div>';});
+$('vol').value=load('sound-vol',70);
+$('vol').addEventListener('input',()=>{save('sound-vol',+$('vol').value);if(gain)gain.gain.value=vol();});
+
+async function start(){
+ if(!LOCAL&&!conf.token){$('out').innerHTML='<li class="err">接続の設定がまだです。<a href="./">表の設定 wiki</a> を開いて、「接続の設定」でトークンを保存してください（同じ設定を使います）。</li>';return;}
+ $('stamp').textContent='読み込み中…';
+ try{await fetchList();render();$('stamp').textContent=LIST.length+' 曲';}
+ catch(e){$('out').innerHTML='<li class="err">'+esc(e.message)+'</li>';$('stamp').textContent='';}
+}
+$('reload').addEventListener('click',start);
+start();
+}
+</script>
+</body></html>
