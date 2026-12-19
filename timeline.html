@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>出現のタイムライン</title>
+<meta name="robots" content="noindex">
+<style>
+:root{color-scheme:dark;--bg:#1e1a17;--card:#2a2420;--card2:#332c26;--ink:#efe8de;--sub:#b3a797;--acc:#ffd27a;--line:#3d352e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 12px 8px;border-bottom:1px solid var(--line)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+h1{font-size:16px;margin:0 8px 0 0;white-space:nowrap}
+h1 a{color:var(--sub);text-decoration:none;font-weight:400;font-size:13px;margin-left:8px}
+select,button{font:inherit;font-size:14px;background:#5a4730;color:var(--ink);border:0;border-radius:8px;padding:8px 12px;min-height:40px}
+.seg{display:inline-flex;border-radius:8px;overflow:hidden}.seg button{border-radius:0;background:#3d342b}.seg button.on{background:#7a5e3a;color:#fff;font-weight:600}
+button:focus-visible,select:focus-visible{outline:2px solid var(--acc)}
+.leg{font-size:12px;color:var(--sub);margin-top:6px}
+.wrap{overflow:auto;max-height:calc(100vh - 120px)}
+table{border-collapse:separate;border-spacing:0}
+th,td{padding:0}
+thead th{position:sticky;top:0;z-index:3;background:#2a2420;font-size:14px;min-width:54px;height:36px;text-align:center;border-bottom:1px solid var(--line)}
+thead th small{display:block;font-size:9px;color:var(--sub);font-weight:400;line-height:1}
+thead th:first-child{left:0;z-index:4}
+th.nm{position:sticky;left:0;z-index:2;background:#262019;text-align:left;font-weight:400;padding:3px 8px 3px 4px;border-bottom:1px solid #2d2620;width:150px;min-width:150px}
+.nmi{display:flex;gap:6px;align-items:center}
+.nmi img,.nmi i{flex:none;width:36px;height:36px;border-radius:4px;background:#3a332c;object-fit:cover}
+.nmi b{display:block;font-size:13px;line-height:1.2}.nmi small{display:block;font-size:11px;color:var(--sub)}
+td{width:54px;height:50px;text-align:center;vertical-align:middle;border-left:1px solid #2d2620;border-bottom:1px solid #2d2620}
+tbody tr:nth-child(even) td{background:#231e1a}
+tr.grp th{position:sticky;left:0;background:#1a1613;color:#cfb987;text-align:left;font-size:13px;padding:4px 8px}
+.ic{position:relative;display:inline-block;width:42px;height:42px;border:3px solid;border-radius:5px;background:#151210;overflow:hidden;vertical-align:middle}
+.ic img{width:100%;height:100%;display:block;object-fit:cover}
+.ic .lv,.ic .wn{position:absolute;right:2px;bottom:-1px;font-weight:700;font-size:12px;color:#fff;text-shadow:0 0 2px #000,0 0 2px #000}
+.ic .w{position:absolute;left:2px;top:-1px;font-weight:700;font-size:11px;color:#ffd75a;text-shadow:0 0 2px #000,0 0 2px #000}
+.ic.def{border:2px dashed #8a7f72;opacity:.5}.ic.own{border-color:#6fbf6f}
+.ic.mx::after{content:"";position:absolute;right:0;top:0;border-style:solid;border-width:0 10px 10px 0;border-color:transparent #efe8de transparent transparent;opacity:.8}
+.off{color:#d68a7a;font-size:20px;font-weight:700}
+#tip{position:fixed;left:8px;right:8px;bottom:8px;z-index:9;background:#3a2f22;border:1px solid #6a5a44;border-radius:10px;padding:8px 12px;font-size:14px;display:none}
+.err{color:#ff9b8a;white-space:pre-wrap;padding:12px}
+#stamp{font-size:12px;color:var(--sub)}
+</style></head><body>
+<div class="bar"><div class="row"><h1>出現のタイムライン<a href="./">← 表の設定 wiki</a></h1>
+<select id="dg" aria-label="ダンジョン"></select>
+<span class="seg" id="kind"><button data-v="enemy" class="on">敵</button><button data-v="item">アイテム</button><button data-v="trap">ワナ</button></span>
+<span class="seg" id="band"><button data-v="5" class="on">5階ずつ</button><button data-v="1">1階ずつ</button></span>
+<button id="reload" type="button">読み直す</button><span id="stamp"></span></div>
+<div class="leg" id="leg"></div></div>
+<div class="wrap" id="out"><p>読み込み中…</p></div>
+<div id="tip"></div>
+<script>
+{
+// 見るだけのページ。直すのは Unity の「U字磁石の大冒険 → 出現のタイムライン」の窓（敵は floors.csv の enemies 列、アイテム・ワナは spawn.csv）
+const DEF={repo:'Tachimat0999/intaro_game',branch:'master',dir:'Assets/YomijiWatari/Tables',token:''};
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const conf=Object.assign({},DEF,load('wiki-conf',{}));
+const LOCAL=/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+const NEED=['enemies.csv','items.csv','traps.csv','floors.csv','dungeons.csv'],OPT=['spawn.csv'];
+const $=id=>document.getElementById(id);
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function gh(path,raw){
+ const r=await fetch('https://api.github.com/repos/'+conf.repo+path,{headers:{Authorization:'Bearer '+conf.token,Accept:raw?'application/vnd.github.raw':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},cache:'no-store'});
+ if(!r.ok){const m={401:'トークンが正しくないか、期限が切れています',403:'トークンにこのリポジトリを読む権限がないか、回数の上限です',404:'リポジトリかフォルダが見つかりません'}[r.status]||'';throw new Error('GitHub '+r.status+' '+m);}
+ return raw?r.text():r.json();
+}
+async function fetchAll(){
+ const out={};
+ if(LOCAL){await Promise.all(NEED.concat(OPT).map(async p=>{const r=await fetch('Tables/'+p,{cache:'no-store'});out[p]=r.ok?await r.text():'';}));return {files:out,info:'ローカルのファイル'};}
+ const cache=load('wiki-cache',{});
+ const top=await gh('/contents/'+conf.dir+'?ref='+encodeURIComponent(conf.branch));
+ let fresh=0;
+ await Promise.all(NEED.concat(OPT).map(async p=>{const f=top.find(x=>x.name===p);if(!f){if(OPT.includes(p)){out[p]='';return;}throw new Error(p+' が見つかりません');}if(cache[f.sha]==null){cache[f.sha]=await gh('/git/blobs/'+f.sha,true);fresh++;}out[p]=cache[f.sha];}));
+ save('wiki-cache',cache);
+ return {files:out,info:'GitHub から読みました（新しく読んだ表 '+fresh+' 個）'};
+}
+function csv(t){
+ const rows=[];let row=[],f='',i=t.charCodeAt(0)===0xFEFF?1:0,q=false;
+ for(;i<t.length;i++){const c=t[i];
+  if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++;}else q=false;}else f+=c;}
+  else if(c==='"')q=true;else if(c===','){row.push(f);f='';}
+  else if(c==='\n'||c==='\r'){row.push(f);f='';rows.push(row);row=[];if(c==='\r'&&t[i+1]==='\n')i++;}
+  else f+=c;}
+ if(f!==''||row.length){row.push(f);rows.push(row);}
+ const head=(rows.shift()||[]).map(x=>x.trim());
+ return rows.filter(r=>r.some(x=>x.trim()!=='')&&!r[0].trim().startsWith('#')).map(r=>Object.fromEntries(head.map((h,j)=>[h,(r[j]??'').trim()])));
+}
+const num=(v,d=0)=>{const n=parseFloat(v);return isFinite(n)?n:d;};
+const fam=id=>id.replace(/\d+$/,'')||id, lvOf=id=>{const m=id.match(/(\d+)$/);return m?+m[1]:1;};
+const TYPES={weapon:'武器',shield:'盾',arrow:'矢',food:'食べ物',herb:'草',scroll:'本',staff:'杖',trap:'ワナ',gold:'お金',bag:'袋',shovel:'雪かき',mantle:'マント',amulet:'お守り'};
+const LVC=['#6e5a46','#3f7fd0','#8a4fc8','#c9a13a','#111'];
+
+// ---- 絵（ゲームのリポジトリの WikiImages/種類/ID.jpg。wiki と同じ覚え方） ----
+const IMGDIR='WikiImages',ZL={},ZU={};
+async function zlist(kind){
+ if(ZL[kind])return ZL[kind];
+ if(LOCAL){try{ZL[kind]=Object.fromEntries((await (await fetch(IMGDIR+'/files.json',{cache:'no-store'})).json())[kind].map(n=>[n,n]));}catch(e){ZL[kind]={};}return ZL[kind];}
+ try{const l=await gh('/contents/'+IMGDIR+'/'+kind+'?ref='+encodeURIComponent(conf.branch));ZL[kind]=Object.fromEntries(l.filter(x=>x.type==='file').map(x=>[x.name,x.sha]));}catch(e){ZL[kind]={};}
+ return ZL[kind];
+}
+async function zsrc(kind,name,sha){
+ if(LOCAL)return IMGDIR+'/'+kind+'/'+name;
+ if(ZU[sha])return ZU[sha];
+ const key='https://wiki-img.invalid/'+sha;let c=null,b=null;
+ try{c=await caches.open('wiki-img');const m=await c.match(key);if(m)b=await m.blob();}catch(e){}
+ if(!b){const r=await fetch('https://api.github.com/repos/'+conf.repo+'/git/blobs/'+sha,{headers:{Authorization:'Bearer '+conf.token,Accept:'application/vnd.github.raw','X-GitHub-Api-Version':'2022-11-28'}});if(!r.ok)return null;b=new Blob([await r.arrayBuffer()],{type:'image/jpeg'});try{c&&await c.put(key,new Response(b));}catch(e){}}
+ return ZU[sha]=URL.createObjectURL(b);
+}
+let io=null;
+async function imgs(){
+ const L={enemy:await zlist('enemy'),item:await zlist('item'),trap:await zlist('trap')};
+ io?.disconnect();
+ io=new IntersectionObserver(es=>es.forEach(async en=>{if(!en.isIntersecting)return;const im=en.target;io.unobserve(im);const k=im.dataset.k,n=im.dataset.id+'.jpg',s=await zsrc(k,n,L[k][n]);if(s)im.src=s;}),{root:$('out'),rootMargin:'300px'});
+ document.querySelectorAll('img[data-id]').forEach(im=>{if(!L[im.dataset.k][im.dataset.id+'.jpg']){im.removeAttribute('data-id');return;}io.observe(im);});
+}
+
+// ---- 中身 ----
+let D=null;const st=Object.assign({dg:'niigata',kind:'enemy',band:5},load('timeline-view',{}));
+function build(f){
+ const enemies=csv(f['enemies.csv']).filter(r=>r.id),items=csv(f['items.csv']).filter(r=>r.id),traps=csv(f['traps.csv']).filter(r=>r.id);
+ const dungeons=csv(f['dungeons.csv']).filter(r=>r.id),floors=csv(f['floors.csv']).filter(r=>r.dungeon);
+ const sp={};csv(f['spawn.csv']||'').filter(r=>r.dungeon&&r.id).forEach(r=>{const from=Math.max(1,num(r.from,1)),to=r.to?num(r.to,999):999;for(let x=from;x<=Math.min(to,999);x++)sp[r.dungeon+'|'+r.kind+'|'+r.id+'|'+x]=Math.max(0,num(r.weight));});
+ return {enemies,E:Object.fromEntries(enemies.map(e=>[e.id,e])),items,traps,dungeons,floors,sp};
+}
+const DG=()=>D.dungeons.find(d=>d.id===st.dg)||D.dungeons[0];
+const maxFloor=d=>Math.max(num(d.floors,1),...D.floors.filter(r=>r.dungeon===d.id).map(r=>num(r.floor)));
+const frow=(d,x)=>D.floors.find(r=>r.dungeon===d.id&&num(r.floor)===x);
+const fen=(d,x)=>{const r=frow(d,x);return r?r.enemies.split(';').map(s=>s.trim()).filter(Boolean):null;};
+function enemyAt(d,x,fm){const l=fen(d,x);if(!l)return null;const c={};l.filter(e=>fam(e)===fm).forEach(e=>c[e]=(c[e]||0)+1);const k=Object.keys(c).sort((a,b)=>c[b]-c[a]);return k.length?{id:k[0],n:c[k[0]],mx:k.length>1}:{id:null};}
+function enemyBand(d,a,b,fm){let first=null,mx=false,any=null;for(let x=a;x<=b;x++){const e=enemyAt(d,x,fm);if(!e)continue;if(!first)first=e;else if(e.id!==first.id||e.n!==first.n)mx=true;if(e.mx)mx=true;if(e.id&&!any)any=e;}if(!first)return null;const r=first.id?first:any;return r?{id:r.id,n:r.n,mx}:null;}
+const rank=d=>({'初級':0,'中級':1,'上級':2})[d.difficulty]??3;
+const boost=(d,id)=>{for(const p of (d.boost||'').split('|')){const kv=p.split(':');if(kv.length===2&&kv[0].trim()===id)return num(kv[1],1);}return 1;};
+function blocked(d,it){const tr=d.rule==='trapmaster',dr=d.rule==='dream',g=it.type==='weapon'||it.type==='shield';if(tr?g:it.type==='trap')return true;if(dr&&g)return true;if(it.effect==='identify'&&!(num(d.unidentified)>0))return true;return false;}
+function defItem(d,it,x){if(it.hidden==='1'||num(it.weight)<=0||Math.max(1,num(it.minFloor,1))>x||num(it.minDiff)>rank(d)||(it.only&&!it.only.split('|').includes(d.id))||blocked(d,it))return 0;return num(it.weight)*boost(d,it.id);}
+function defTrap(d,t,x){const adv=d.difficulty!=='初級'&&d.difficulty!=='中級';if(t.hidden==='1'||num(t.weight)<=0||Math.max(1,num(t.minFloor,1))>x||(t.advanced==='1'&&!adv))return 0;return num(t.weight);}
+function cellState(d,kind,o,x){const k=d.id+'|'+kind+'|'+o.id+'|'+x,ov=D.sp[k];const df=kind==='item'?defItem(d,o,x):defTrap(d,o,x);if(ov!=null)return ov>0?[2,ov]:[3,0];return df>0?[1,df]:[0,0];}
+function itemBand(d,kind,o,a,b){let first=null,mx=false;for(let x=a;x<=b;x++){const s=cellState(d,kind,o,x);if(!first)first=s;else if(s[0]!==first[0]||s[1]!==first[1])mx=true;}if(first[0]===0&&mx)for(let x=a;x<=b;x++){const s=cellState(d,kind,o,x);if(s[0]===1||s[0]===2)return [s[0],s[1],true];}return [first[0],first[1],mx];}
+const fs=w=>String(Math.round(w*100)/100);
+
+function render(){
+ const d=DG();st.dg=d.id;save('timeline-view',st);
+ document.querySelectorAll('#kind button').forEach(b=>b.classList.toggle('on',b.dataset.v===st.kind));
+ document.querySelectorAll('#band button').forEach(b=>b.classList.toggle('on',+b.dataset.v===st.band));
+ $('leg').textContent=st.kind==='enemy'?'枠の色＝段階（茶Lv1・青Lv2・紫Lv3・金Lv4・黒Lv5）　左上の黄色い数字＝重み（同じ敵を何回書いたか）　右上の三角＝帯の中で階ごとにちがう　マスを押すと詳しく':'点線の薄い絵＝今の決まりのまま（'+(st.kind==='item'?'items.csv の weight × dungeons.csv の boost':'traps.csv の weight')+'）　緑の枠＝spawn.csv で決めた重み　×＝出さない　空き＝出ない　数字＝重み';
+ const mf=maxFloor(d),cols=[];for(let x=1;x<=mf;x+=st.band)cols.push([x,Math.min(mf,x+st.band-1)]);
+ let h='<table><thead><tr><th></th>'+cols.map(c=>'<th>'+c[0]+(st.band>1?'<small>階〜</small>':'')+'</th>').join('')+'</tr></thead><tbody>';
+ const nm=(k,id,name,sub)=>'<th class="nm"><div class="nmi">'+(id?'<img data-k="'+k+'" data-id="'+esc(id)+'" alt="">':'<i></i>')+'<div><b>'+esc(name)+'</b><small>'+esc(sub)+'</small></div></div></th>';
+ if(st.kind==='enemy'){
+  const fams=[];D.floors.filter(r=>r.dungeon===d.id).sort((a,b)=>num(a.floor)-num(b.floor)).forEach(r=>r.enemies.split(';').map(s=>s.trim()).filter(Boolean).forEach(e=>{if(!fams.includes(fam(e)))fams.push(fam(e));}));
+  for(const fm of fams){
+   const mem=D.enemies.filter(e=>fam(e.id)===fm&&e.hidden!=='1').sort((a,b)=>lvOf(a.id)-lvOf(b.id));const top=mem[0]||D.E[fm];if(!top)continue;
+   h+='<tr>'+nm('enemy',top.id,top.name,top.ability?'特技':'力押し');
+   for(const [a,b] of cols){const e=enemyBand(d,a,b,fm);
+    if(!e){h+='<td></td>';continue;}const lv=Math.min(5,Math.max(1,lvOf(e.id))),en=D.E[e.id];
+    h+='<td data-t="'+esc((en?en.name:e.id)+' Lv'+lvOf(e.id)+'（'+e.id+'）　'+(a===b?a+'階':a+'〜'+b+'階')+'　重み '+e.n+(e.mx?'　※階ごとにちがう':''))+'"><span class="ic'+(e.mx?' mx':'')+'" style="border-color:'+LVC[lv-1]+'"><img data-k="enemy" data-id="'+esc(e.id)+'" alt=""><span class="lv">'+lv+'</span>'+(e.n!==1?'<span class="w">×'+e.n+'</span>':'')+'</span></td>';}
+   h+='</tr>';}
+ }else{
+  const list=st.kind==='item'?D.items.filter(it=>it.hidden!=='1'&&!blocked(d,it)):D.traps.filter(t=>t.hidden!=='1');
+  const groups=st.kind==='item'?[...new Set(list.map(i=>i.type))]:[null];
+  for(const g of groups){
+   if(g)h+='<tr class="grp"><th colspan="'+(cols.length+1)+'">'+esc(TYPES[g]||'道具')+'</th></tr>';
+   for(const o of list.filter(i=>!g||i.type===g)){
+    h+='<tr>'+nm(st.kind,o.id,o.name,Math.max(1,num(o.minFloor,1))+'階〜'+(o.advanced==='1'?'・上級':''));
+    for(const [a,b] of cols){const [s,w,mx]=itemBand(d,st.kind,o,a,b);const fl=a===b?a+'階':a+'〜'+b+'階';
+     if(s===0){h+='<td></td>';continue;}
+     if(s===3){h+='<td data-t="'+esc(o.name+'　'+fl+'　出さない（spawn.csv）')+'"><span class="off">×</span></td>';continue;}
+     h+='<td data-t="'+esc(o.name+'（'+o.id+'）　'+fl+'　重み '+fs(w)+(s===1?'（今の決まり）':'（spawn.csv）')+(mx?'　※階ごとにちがう':''))+'"><span class="ic '+(s===1?'def':'own')+(mx?' mx':'')+'"><img data-k="'+st.kind+'" data-id="'+esc(o.id)+'" alt=""><span class="wn">'+fs(w)+'</span></span></td>';}
+    h+='</tr>';}
+  }
+ }
+ $('out').innerHTML=h+'</tbody></table>';
+ imgs();
+}
+$('out').addEventListener('click',e=>{const td=e.target.closest('td[data-t]');const t=$('tip');if(!td){t.style.display='none';return;}t.textContent=td.dataset.t;t.style.display='block';});
+$('tip').addEventListener('click',()=>$('tip').style.display='none');
+$('dg').addEventListener('change',()=>{st.dg=$('dg').value;render();});
+document.querySelectorAll('#kind button').forEach(b=>b.addEventListener('click',()=>{st.kind=b.dataset.v;render();}));
+document.querySelectorAll('#band button').forEach(b=>b.addEventListener('click',()=>{st.band=+b.dataset.v;render();}));
+async function start(){
+ if(!LOCAL&&!conf.token){$('out').innerHTML='<p class="err">接続の設定がまだです。<a href="./">表の設定 wiki</a> を開いて、「接続の設定」でトークンを保存してください（同じ設定を使います）。</p>';return;}
+ $('stamp').textContent='読み込み中…';
+ try{const r=await fetchAll();D=build(r.files);$('dg').innerHTML=D.dungeons.map(d=>'<option value="'+esc(d.id)+'"'+(d.id===st.dg?' selected':'')+'>'+esc(d.name)+'</option>').join('');$('stamp').textContent=r.info;render();}
+ catch(e){$('out').innerHTML='<p class="err">'+esc(e.message)+'</p>';$('stamp').textContent='';}
+}
+$('reload').addEventListener('click',start);
+start();
+}
+</script>
+</body></html>
