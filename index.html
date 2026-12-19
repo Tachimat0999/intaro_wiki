@@ -56,6 +56,15 @@ a.edl{font-size:13px;color:var(--acc);padding:4px 8px}
 #pend{position:sticky;bottom:0;background:#5a4730;padding:10px 14px;display:flex;gap:14px;align-items:center;justify-content:center;font-size:15px}#pend[hidden]{display:none}#pend a{color:var(--acc);font-weight:600;padding:8px}
 .setup button:disabled{opacity:.6}
 mark{background:#6b5a2a;color:inherit;border-radius:3px}
+.dg a.on{background:var(--acc);color:#2a2420;font-weight:600}
+.zk{background:var(--card);border-radius:12px;padding:12px 14px;margin-bottom:8px}
+.zh{display:flex;gap:12px;align-items:center}
+.gl{flex:none;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:20px;box-shadow:0 0 0 2px #6a4a24cc}
+.zn{font-weight:600;font-size:16px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.zn .no{font-size:12px;color:var(--sub);font-weight:400}
+.zs{font-size:13px;color:var(--acc);margin-top:2px;overflow-wrap:anywhere}
+.zd{font-size:14px;margin-top:8px;padding:8px 10px;border:1px dashed #8a7a6299;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere}
+.sl{display:flex;gap:10px;align-items:center;margin-top:6px;font-size:13px}.sl b{flex:none;width:30px;height:30px;border-radius:6px;background:#5a4730;color:var(--acc);display:flex;align-items:center;justify-content:center;font-size:16px}
+.nw{white-space:nowrap}.zb{display:flex;gap:10px;align-items:flex-start;margin-top:8px}.zb .zd{flex:1;margin-top:0}.zi{flex:none;width:112px;height:112px;border-radius:8px;background:#2c3440;object-fit:cover}.zi[hidden]{display:none}.za{font-size:13px;color:#d8d0c4;margin-top:6px}.za span{color:var(--sub)}
 </style></head><body>
 <div class="bar"><div class="row"><h1 id="home">表の設定 wiki</h1><input id="q" type="search" placeholder="検索：部屋　敵の数　身隠れ　mhRate" autocomplete="off"></div></div>
 <div class="wrap"><div id="view"><p class="cnt">読み込み中…</p></div>
@@ -189,7 +198,81 @@ function build(files){
   bands.forEach(b=>{const all=[];b.list.forEach(r=>r.r.split('、').forEach(x=>{if(x&&!all.includes(x))all.push(x);}));b.r=all.join('、');b.pf=new Set(b.list.map(r=>r.r)).size>1?b.list.map(r=>[r.n,r.r]):[];});
   return {di,id:d.id,n:d.name,d:d.description||'',p:LBL.filter(([k])=>d[k]!==undefined&&d[k]!==''&&d[k]!=='0').map(([k,l])=>[l,d[k]]),b:bands};
  });
- return {e:E,d:Dg,T,help};
+ return {e:E,d:Dg,T,help,z:zukan(T)};
+}
+
+// ---- 図鑑（ゲームの図鑑 GameUIZukan.cs と同じ物を同じ並び・同じ文言で。hidden=1 と、お金・置物・ワナのアイテムは載せない） ----
+const ZTYPES=['weapon','shield','amulet','arrow','mantle','shovel','bag','food','herb','scroll','staff','tool','trap','gold'];   // GameExtras.cs の TypeOrder
+const ZTN={weapon:'TypeName1',shield:'TypeName2',arrow:'TypeName3',food:'TypeName4',herb:'TypeName5',scroll:'TypeName6',staff:'TypeName7',trap:'TypeName8',gold:'TypeName9',bag:'TypeName10',tool:'TypeName11',shovel:'TypeName12',mantle:'TypeNameMantle',amulet:'TypeNameAmulet'};
+function zukan(T){
+ const tx={};Object.keys(T).filter(p=>p.startsWith('text_')).forEach(p=>T[p].rows.forEach(r=>{if(r.id)tx[r.id]=r.text||'';}));
+ const X=(k,o={})=>(tx[k]??'').replace(/\{(\w+)\}/g,(m,n)=>o[n]!==undefined?o[n]:m);
+ const hid=r=>r.hidden==='1';
+ const num=v=>parseInt(v,10)||0;
+ // アイテム
+ const look=r=>r.effect==='hide'?'mantle':r.type;
+ const rank=t=>{const i=ZTYPES.indexOf(t);return i<0?99:i;};
+ const its=(T['items.csv']?.rows||[]).map((r,ri)=>({r,ri})).filter(({r})=>r.id&&!hid(r)&&!['gold','statue','trap'].includes(r.type));
+ const types=[...new Set(its.map(x=>look(x.r)))].sort((a,b)=>rank(a)-rank(b));
+ const item=types.map(t=>{let no=0;return {t,n:X('itemdesc.'+(ZTN[t]||'TypeName11'))||t,list:its.filter(x=>look(x.r)===t).map(({r,ri})=>{
+  const gear=r.type==='weapon'||r.type==='shield',sl=num(r.slots),pr=num(r.price);
+  let s='';if(num(r.atk)>0)s+=X('ui.ZukanAtk',{atk:num(r.atk)})+'　';if(num(r.def)>0)s+=X('ui.ZukanDef',{def:num(r.def)})+'　';
+  if(gear&&sl>0)s+=X('item.SealWinHead',{used:r.seal?1:0,n:sl})+'　';
+  s+=pr>0?X('ui.ZukanBuySell',{buy:pr.toLocaleString('ja-JP'),sell:Math.max(1,Math.floor(pr/2)).toLocaleString('ja-JP')}):X('ui.ZukanNoPrice');
+  let seal=null;if(gear&&sl>0&&r.seal){const b=X('item.SealDesc.'+r.seal),i=b.indexOf('：');seal=[r.seal,i>=0&&i<=3?b.slice(i+1):b];}
+  return {k:'item',f:'items.csv',ri,id:r.id,no:++no,name:r.name,g:r.glyph||'?',c:r.color,s,d:r.desc||'',seal};})};});
+ // 敵（どこに出るかも。floors.csv の enemies から）
+ const dn={};(T['dungeons.csv']?.rows||[]).forEach(d=>dn[d.id]=d.name||d.id);
+ const at={};(T['floors.csv']?.rows||[]).forEach(r=>{[...new Set(String(r.enemies||'').split(/[;|]/).map(s=>s.split(':')[0].trim()).filter(Boolean))].forEach(id=>{((at[id]??={})[r.dungeon]??=[]).push(+r.floor);});});
+ const rng=a=>{a=[...new Set(a)].sort((x,y)=>x-y);const o=[];a.forEach(n=>{const l=o[o.length-1];if(l&&l[1]===n-1)l[1]=n;else o.push([n,n]);});return o.map(([x,y])=>x===y?x+'階':x+'〜'+y+'階');};
+ const enemy=(T['enemies.csv']?.rows||[]).map((r,ri)=>({r,ri})).filter(({r})=>r.id&&!hid(r)).map(({r,ri},i)=>({k:'enemy',f:'enemies.csv',ri,id:r.id,no:i+1,name:r.name,g:r.glyph||'?',c:r.color,s:X('ui.ZukanStats',{hp:num(r.hp),atk:num(r.atk),def:num(r.def),exp:num(r.exp)}),d:r.desc||'',
+  at:Object.keys(dn).filter(k=>at[r.id]?.[k]).map(k=>[dn[k],rng(at[r.id][k])])}));
+ // ワナ（desc が空なら note。{power} は power の数に）
+ const trap=(T['traps.csv']?.rows||[]).map((r,ri)=>({r,ri})).filter(({r})=>r.id&&!hid(r)).map(({r,ri},i)=>({k:'trap',f:'traps.csv',ri,id:r.id,no:i+1,name:r.name,g:(r.name||'罠').slice(0,1),c:r.color,s:'',d:(r.desc||r.note||'').replace(/\{power\}/g,num(r.power))}));
+ return {item,enemy,trap,tab:{item:X('ui.ZukanTabItem')||'アイテム',enemy:X('ui.ZukanTabEnemy')||'敵',trap:X('ui.ZukanTabTrap')||'ワナ'}};
+}
+// 色の丸の上の字は、明るい色なら黒・暗い色なら白（ゲームの ZkGlyph と同じ式）
+const zInk=c=>{const m=/^#?([0-9a-f]{6})$/i.exec(c||'');if(!m)return '#fff';const n=parseInt(m[1],16),l=((n>>16&255)*.3+(n>>8&255)*.59+(n&255)*.11)/255;return l>.6?'#2a2420':'#fff';};
+function zcard(e){
+ const c=/^#?[0-9a-f]{6}$/i.test(e.c||'')?(e.c[0]==='#'?e.c:'#'+e.c):'#808080';
+ return '<div class="zk"><div class="zh"><span class="gl" style="background:'+c+';color:'+zInk(c)+'">'+esc(e.g)+'</span><div><div class="zn"><span class="no">No.'+e.no+'</span>'+esc(e.name)+' <span class="tag">'+esc(e.id)+'</span></div>'+(e.s?'<div class="zs">'+e.s.split('　').filter(Boolean).map(x=>'<span class="nw">'+esc(x)+'</span>').join('　')+'</div>':'')+'</div></div>'
+  +'<div class="zb"><img class="zi" hidden alt="'+esc(e.name)+'の3Dモデル" data-k="'+e.k+'" data-id="'+esc(e.id)+'">'+(e.d?'<div class="zd">'+esc(e.d)+'</div>':'')+'</div>'
+  +(e.seal?'<div class="sl"><b>'+esc(e.seal[0])+'</b>'+esc(e.seal[1])+'</div>':'')
+  +(e.at?'<div class="za"><span>出る所：</span>'+(e.at.length?e.at.map(([n,rs])=>'<span class="nw">'+esc(n)+'</span> '+rs.map(x=>'<span class="nw">'+esc(x)+'</span>').join('・')).join('、'):'（どの階にも出ない）')+'</div>':'')
+  +(EDIT?'<a class="edl" href="'+rowHref(e.f,e.ri)+'">直す</a>':'')+'</div>';
+}
+function zpage(kind,t){
+ const Z=D.z;if(!Z[kind])return home();
+ const tabs='<div class="dg">'+['item','enemy','trap'].map(k=>'<a href="#z-'+k+'"'+(k===kind?' class="on"':'')+'>'+esc(Z.tab[k])+'</a>').join('')+'</div>';
+ let h='<a class="back" href="#">← 話題の一覧</a><h2>図鑑：'+esc(Z.tab[kind])+'</h2><p class="desc">ゲームの図鑑と同じ物を同じ順で、全部載せています（非登場 hidden=1 は出しません）。</p>'+tabs;
+ if(kind==='item'){const g=Z.item.find(x=>x.t===t)||Z.item[0];if(!g)return view.innerHTML=h;
+  h+='<h3>種類</h3><div class="dg">'+Z.item.map(x=>'<a href="#z-item~'+esc(x.t)+'"'+(x===g?' class="on"':'')+'>'+esc(x.n)+'（'+x.list.length+'）</a>').join('')+'</div><h3>'+esc(g.n)+'（'+g.list.length+'）</h3>'+g.list.map(zcard).join('');}
+ else h+='<h3>'+esc(Z.tab[kind])+'（'+Z[kind].length+'）</h3>'+Z[kind].map(zcard).join('');
+ view.innerHTML=h;zimgs(kind);
+}
+// ---- 図鑑の3Dの静止画（ゲームのリポジトリの WikiImages/種類/ID.jpg。Unity の tools/export_zukan_images.sh で書き出す） ----
+// 表と同じトークンで読む。読んだ絵はこの端末のブラウザに中身の印（sha）ごとに覚えるので、2回目からは GitHub に取りに行かない
+const IMGDIR='WikiImages',ZL={},ZU={};
+async function zlist(kind){
+ if(ZL[kind])return ZL[kind];
+ if(LOCAL){try{ZL[kind]=Object.fromEntries((await (await fetch(IMGDIR+'/files.json',{cache:'no-store'})).json())[kind].map(n=>[n,n]));}catch(e){ZL[kind]={};}return ZL[kind];}
+ try{const l=await gh('/contents/'+IMGDIR+'/'+kind+'?ref='+encodeURIComponent(conf.branch));ZL[kind]=Object.fromEntries(l.filter(x=>x.type==='file').map(x=>[x.name,x.sha]));}catch(e){ZL[kind]={};}
+ return ZL[kind];
+}
+async function zsrc(kind,name,sha){
+ if(LOCAL)return IMGDIR+'/'+kind+'/'+name;
+ if(ZU[sha])return ZU[sha];
+ const key='https://wiki-img.invalid/'+sha;let c=null,b=null;
+ try{c=await caches.open('wiki-img');const m=await c.match(key);if(m)b=await m.blob();}catch(e){}
+ if(!b){const r=await fetch('https://api.github.com/repos/'+conf.repo+'/git/blobs/'+sha,{headers:{Authorization:'Bearer '+conf.token,Accept:'application/vnd.github.raw','X-GitHub-Api-Version':'2022-11-28'}});if(!r.ok)return null;b=new Blob([await r.arrayBuffer()],{type:'image/jpeg'});try{c&&await c.put(key,new Response(b));}catch(e){}}
+ return ZU[sha]=URL.createObjectURL(b);
+}
+let zio=null;
+async function zimgs(kind){
+ const L=await zlist(kind);
+ zio?.disconnect();
+ zio=new IntersectionObserver(es=>es.forEach(async en=>{if(!en.isIntersecting)return;const im=en.target;zio.unobserve(im);const n=im.dataset.id+'.jpg',s=await zsrc(im.dataset.k,n,L[n]);if(s)im.src=s;else im.remove();}),{rootMargin:'400px'});
+ document.querySelectorAll('img.zi').forEach(im=>{if(!L[im.dataset.id+'.jpg'])return im.remove();im.hidden=false;zio.observe(im);});   // 絵のない物（草・杖・本など）は枠ごと出さない
 }
 
 const gname=Object.fromEntries(G.map(g=>[g[0],g[1]]));
@@ -243,6 +326,7 @@ async function saveAll(){
 const dlinks=ds=>'<div class="dg">'+ds.map(d=>'<a href="#d-'+esc(d.id)+'">'+esc(d.n)+'</a>').join('')+'</div>';
 function home(){
  let h='<div class="hero"><h2>ダンジョンの早見</h2><p class="desc">階ごとの敵の数・道具・ワナ・出る敵と、ダンジョンのルール</p>'+dlinks(D.d)+'</div>';
+ h+='<div class="hero"><h2>図鑑</h2><p class="desc">ゲームの図鑑と同じ中身（説明・強さ・値段・印）を、全部埋まった形で</p><div class="dg">'+['item','enemy','trap'].map(k=>{const n=k==='item'?D.z.item.reduce((a,g)=>a+g.list.length,0):D.z[k].length;return '<a href="#z-'+k+'">'+esc(D.z.tab[k])+'（'+n+'）</a>';}).join('')+'</div></div>';
  h+='<div class="grid">'+G.map(([id,n,d])=>{const c=D.e.filter(e=>e.g===id&&(e.k==='s'||e.k==='c')).length;if(!c&&id==='other')return '';return '<a class="tc" href="#t-'+id+'"><b>'+esc(n)+'</b><span>'+esc(d)+'</span><i>'+c+' 項目</i></a>';}).join('')+'</div>';
  view.innerHTML=h;
 }
@@ -293,7 +377,7 @@ function route(){
  if(ws.length)return search(ws);
  go(location.hash.slice(1));
 }
-function go(hs){if(!D)return;if(hs==='review')return review();if(hs.startsWith('e-')){const m=hs.slice(2).split('~');return rowEdit(decodeURIComponent(m[0]),+m[1]);}if(hs.startsWith('t-'))topic(hs.slice(2));else if(hs.startsWith('d-'))dungeon(hs.slice(2));else home();}
+function go(hs){if(!D)return;if(hs==='review')return review();if(hs.startsWith('e-')){const m=hs.slice(2).split('~');return rowEdit(decodeURIComponent(m[0]),+m[1]);}if(hs.startsWith('z-')){const m=hs.slice(2).split('~');return zpage(m[0],m[1]&&decodeURIComponent(m[1]));}if(hs.startsWith('t-'))topic(hs.slice(2));else if(hs.startsWith('d-'))dungeon(hs.slice(2));else home();}
 async function start(){
  if(!LOCAL&&!conf.token)return setup();
  view.innerHTML='<p class="cnt">GitHub から表を読み込み中…</p>';stamp.textContent='';
