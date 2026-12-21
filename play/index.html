@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>U字磁石の大冒険（GitHub の表で遊ぶ）</title>
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0d0b09; touch-action: none; -webkit-user-select: none; user-select: none; }
+  #unity-canvas { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; height: 100dvh; display: block; background: #0d0b09; outline: none; }
+  #loading { position: fixed; left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center; color: #d9c9a8; font: 16px sans-serif; padding: 0 16px; }
+  #bar { width: 40vw; max-width: 320px; height: 6px; margin: 12px auto 0; background: #3a3028; border-radius: 3px; overflow: hidden; }
+  #fill { width: 0; height: 100%; background: #d9a441; }
+  #info { margin-top: 10px; font-size: 13px; color: #a8987a; }
+  #err { display: none; margin-top: 14px; font-size: 14px; line-height: 1.7; }
+  #err a, #err button { color: #f0dcb4; background: #3a3028; border: 1px solid #6b5a44; border-radius: 6px; padding: 8px 14px; margin: 6px; font: inherit; text-decoration: none; display: inline-block; }
+</style>
+</head>
+<body>
+<canvas id="unity-canvas" tabindex="-1"></canvas>
+<div id="safe" style="position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);"></div>
+<div id="loading"><span id="msg">表を GitHub から読み込み中…</span><div id="bar"><div id="fill"></div></div><div id="info"></div>
+  <div id="err"><div id="errmsg"></div><a href="../">wiki に戻る（接続の設定）</a><button id="baked" type="button">ビルドに入れた表で遊ぶ</button></div></div>
+<script>
+// wiki と同じ接続の設定（同じサイトなので、wiki で保存したトークンをそのまま使う）で、最新の表を GitHub から読み、
+// window.ujiTables に入れてからゲームを始める。ゲームは起動したときにそれを受け取り、ビルドに入れた表の代わりに使う（RemoteTables.cs）
+// ゲームのビルドも、非公開のリポジトリの webgl-play ブランチから同じトークンで読む（このページには置かない。トークンがない人はゲームも読めない）。
+// 読んだビルドは端末に覚え（CacheStorage）、ビルドが変わったときだけ読み直す。差し替えはゲームのリポジトリの tools/publish_play_build.sh
+const DEF={repo:'Tachimat0999/intaro_game',branch:'master',dir:'Assets/YomijiWatari/Tables',token:''};
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
+const conf=Object.assign({},DEF,load('wiki-conf',{}));
+async function gh(path,raw){
+ const r=await fetch('https://api.github.com/repos/'+conf.repo+path,{headers:{Authorization:'Bearer '+conf.token,Accept:raw?'application/vnd.github.raw':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},cache:'no-store'});
+ if(!r.ok){const m={401:'トークンが正しくないか、期限が切れています',403:'トークンにこのリポジトリを読む権限がないか、回数の上限です',404:'リポジトリかフォルダが見つかりません'}[r.status]||'';throw new Error('GitHub '+r.status+' '+m);}
+ return raw?r.text():r.json();
+}
+const LOCAL=/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+async function fetchTables(){
+ // localhost で開いたときは、wiki と同じく上の Tables/ と files.json から読む（作るときの確認用）
+ if(LOCAL){const list=await (await fetch('../files.json',{cache:'no-store'})).json();const out={};await Promise.all(list.map(async p=>{out[p]=await (await fetch('../Tables/'+p,{cache:'no-store'})).text();}));return {files:out,info:'ローカルのファイル'};}
+ if(!conf.token) throw new Error('GitHub のトークンがまだありません。wiki の「接続の設定」で保存してください');
+ const cache=load('wiki-cache',{}),out={};
+ const ref='?ref='+encodeURIComponent(conf.branch);
+ const top=await gh('/contents/'+conf.dir+ref);
+ const ev=top.find(x=>x.type==='dir'&&x.name==='events');
+ const evs=ev?await gh('/contents/'+conf.dir+'/events'+ref):[];
+ const list=[...top.filter(x=>x.type==='file'&&x.name.endsWith('.csv')).map(x=>[x.name,x.sha]),...evs.filter(x=>x.type==='file'&&x.name.endsWith('.csv')).map(x=>['events/'+x.name,x.sha])];
+ let done=0;
+ await Promise.all(list.map(async([p,sha])=>{out[p]=cache[sha]??await gh('/git/blobs/'+sha,true);done++;document.getElementById('fill').style.width=(done/list.length*100)+'%';}));
+ let info='';
+ try{const c=await gh('/commits?sha='+encodeURIComponent(conf.branch)+'&path='+encodeURIComponent(conf.dir)+'&per_page=1');if(c[0]){const d=new Date(c[0].commit.committer.date);info=(d.getMonth()+1)+'月'+d.getDate()+'日 '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+' のコミット';}}catch(e){}
+ return {files:out,info:info||'GitHub'};
+}
+
+var canvas = document.getElementById("unity-canvas");
+var safe = document.getElementById("safe");
+function px(v) { return parseFloat(v) || 0; }
+function fit() {
+  var vv = window.visualViewport;
+  var w = vv ? vv.width : window.innerWidth, h = vv ? vv.height : window.innerHeight;
+  var ox = vv ? vv.offsetLeft : 0, oy = vv ? vv.offsetTop : 0;
+  var cs = getComputedStyle(safe);
+  var l = px(cs.paddingLeft), r = px(cs.paddingRight), t = px(cs.paddingTop), b = px(cs.paddingBottom);
+  canvas.style.left = (ox + l) + "px"; canvas.style.top = (oy + t) + "px";
+  canvas.style.width = Math.max(1, w - l - r) + "px"; canvas.style.height = Math.max(1, h - t - b) + "px";
+}
+if (window.visualViewport) { window.visualViewport.addEventListener("scroll", fit); window.visualViewport.addEventListener("resize", fit); }
+window.addEventListener("resize", fit);
+window.addEventListener("orientationchange", function () { setTimeout(fit, 200); });
+fit();
+
+const BUILD_BRANCH='webgl-play',BUILD_FILES=['WebGL.loader.js','WebGL.framework.js.unityweb','WebGL.wasm.unityweb','WebGL.data.unityweb'];
+const fill=p=>{document.getElementById('fill').style.width=(p*100)+'%';};
+// 1つのファイルを読む（大きさが分かれば進み具合を出す）
+async function readAll(r,size,onp){
+ if(!r.body||!size)return await r.arrayBuffer();
+ const rd=r.body.getReader(),buf=new Uint8Array(size);let n=0;
+ for(;;){const {done,value}=await rd.read();if(done)break;if(n+value.length>buf.length){const b=new Uint8Array(Math.max(buf.length*2,n+value.length));b.set(buf.subarray(0,n));return null;}buf.set(value,n);n+=value.length;onp(n/size);}
+ return buf.subarray(0,n).buffer;
+}
+async function fetchBuild(){
+ document.getElementById('msg').textContent='ゲームを読み込み中…';fill(0);
+ const out={};
+ if(LOCAL){for(const f of BUILD_FILES)out[f]=await (await fetch('Build/'+f,{cache:'no-store'})).arrayBuffer();return {files:out,ver:'ローカル'};}
+ const ref='?ref='+encodeURIComponent(BUILD_BRANCH);
+ let list;
+ try{list=await gh('/contents/Build'+ref);}catch(e){throw new Error('ゲームのビルドが読めませんでした（'+e.message+'）');}
+ let ver='';try{ver=(await gh('/contents/version.txt'+ref,true)).trim();}catch(e){}
+ const want=BUILD_FILES.map(f=>{const x=list.find(y=>y.name===f);if(!x)throw new Error('ビルドに '+f+' がありません');return x;});
+ const total=want.reduce((a,x)=>a+x.size,0);let doneBytes=0;
+ let cache=null;try{cache=await caches.open('uji-play');}catch(e){}
+ for(const x of want){
+  const key='/build/'+x.sha;let r=cache?await cache.match(key):null,buf=null;
+  if(r)buf=await r.arrayBuffer();
+  else{
+   const res=await fetch('https://api.github.com/repos/'+conf.repo+'/git/blobs/'+x.sha,{headers:{Authorization:'Bearer '+conf.token,Accept:'application/vnd.github.raw','X-GitHub-Api-Version':'2022-11-28'}});
+   if(!res.ok)throw new Error('ゲームのビルドが読めませんでした（GitHub '+res.status+'）');
+   buf=await readAll(res,x.size,p=>fill((doneBytes+p*x.size)/total))||await (await fetch('https://api.github.com/repos/'+conf.repo+'/git/blobs/'+x.sha,{headers:{Authorization:'Bearer '+conf.token,Accept:'application/vnd.github.raw','X-GitHub-Api-Version':'2022-11-28'}})).arrayBuffer();
+   if(cache)try{await cache.put(key,new Response(buf));}catch(e){}
+  }
+  doneBytes+=x.size;fill(doneBytes/total);out[x.name]=buf;
+ }
+ // 前のビルドの覚えを消す
+ if(cache)try{const keep=new Set(want.map(x=>'/build/'+x.sha));for(const k of await cache.keys()){const u=new URL(k.url).pathname;if(!keep.has(u))await cache.delete(k);}}catch(e){}
+ return {files:out,ver:ver};
+}
+function startGame() {
+  document.getElementById('err').style.display='none';
+  fetchBuild().then(function(b){
+    const url=f=>URL.createObjectURL(new Blob([b.files[f]],{type:f.endsWith('.js')?'application/javascript':'application/octet-stream'}));
+    if(b.ver)document.getElementById('info').textContent+=(document.getElementById('info').textContent?'　':'')+'ゲーム：'+b.ver;
+    document.getElementById('msg').textContent='ゲームを始めています…';fill(0);
+    var s=document.createElement('script');s.src=url('WebGL.loader.js');
+    s.onload=function(){
+      createUnityInstance(canvas, {
+        dataUrl: url('WebGL.data.unityweb'),
+        frameworkUrl: url('WebGL.framework.js.unityweb'),
+        codeUrl: url('WebGL.wasm.unityweb'),
+        streamingAssetsUrl: "StreamingAssets",
+        cacheControl: function () { return "no-store"; },   // 毎回ちがう blob の URL なので、Unity の覚え（IndexedDB）には入れない。覚えはこのページの CacheStorage
+        companyName: "Yomiji",
+        productName: "U字磁石の大冒険",
+        matchWebGLToCanvasSize: true,
+        devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2)
+      }, function (p) { fill(p); })
+      .then(function () { document.getElementById("loading").style.display = "none"; fit(); })
+      .catch(function (m) { document.getElementById("msg").textContent = m; });
+    };
+    document.body.appendChild(s);
+  }).catch(function(e){
+    document.getElementById('msg').textContent='ゲームを読めませんでした';
+    document.getElementById('errmsg').textContent=e.message;
+    document.getElementById('baked').style.display='none';
+    document.getElementById('err').style.display='block';
+  });
+}
+document.getElementById('baked').onclick=function(){ window.ujiTables=null; startGame(); };
+fetchTables().then(function(t){
+  window.ujiTables=t;
+  document.getElementById('info').textContent='表：'+t.info+'（'+Object.keys(t.files).length+' ファイル）';
+  startGame();
+}).catch(function(e){
+  if(!conf.token&&!LOCAL)document.getElementById('baked').style.display='none';   // トークンがなければゲームも読めない
+  document.getElementById('msg').textContent='表を読めませんでした';
+  document.getElementById('errmsg').textContent=e.message;
+  document.getElementById('err').style.display='block';
+});
+</script>
+</body>
+</html>
