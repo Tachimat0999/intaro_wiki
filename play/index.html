@@ -11,6 +11,9 @@
   #bar { width: 40vw; max-width: 320px; height: 6px; margin: 12px auto 0; background: #3a3028; border-radius: 3px; overflow: hidden; }
   #fill { width: 0; height: 100%; background: #d9a441; }
   #info { margin-top: 10px; font-size: 13px; color: #a8987a; }
+  #pick { display: none; }
+  #pick button { display: block; width: 300px; max-width: 86vw; margin: 12px auto 0; color: #f0dcb4; background: #3a3028; border: 1px solid #6b5a44; border-radius: 8px; padding: 12px 14px; font: 17px sans-serif; line-height: 1.5; }
+  #pick small { display: block; font-size: 13px; color: #a8987a; }
   #err { display: none; margin-top: 14px; font-size: 14px; line-height: 1.7; }
   #err a, #err button { color: #f0dcb4; background: #3a3028; border: 1px solid #6b5a44; border-radius: 6px; padding: 8px 14px; margin: 6px; font: inherit; text-decoration: none; display: inline-block; }
 </style>
@@ -19,6 +22,7 @@
 <canvas id="unity-canvas" tabindex="-1"></canvas>
 <div id="safe" style="position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);"></div>
 <div id="loading"><span id="msg">表を GitHub から読み込み中…</span><div id="bar"><div id="fill"></div></div><div id="info"></div>
+  <div id="pick"><button id="normal" type="button">ふつうに遊ぶ</button><button id="open" type="button">全開放で遊ぶ<small>全部開いた状態とデバッグの命令。<br>記録はふつうとは別です</small></button></div>
   <div id="err"><div id="errmsg"></div><a href="../">wiki に戻る（接続の設定）</a><button id="baked" type="button">ビルドに入れた表で遊ぶ</button></div></div>
 <script>
 // wiki と同じ接続の設定（同じサイトなので、wiki で保存したトークンをそのまま使う）で、最新の表を GitHub から読み、
@@ -133,11 +137,19 @@ function startGame() {
     document.getElementById('err').style.display='block';
   });
 }
-document.getElementById('baked').onclick=function(){ window.ujiTables=null; startGame(); };
+document.getElementById('baked').onclick=function(){ window.ujiTables=null; document.getElementById('err').style.display='none'; pick(); };
+// 遊び方を選ぶ（12-21）：全開放は window.ujiOpen を立てる（ゲームの GamePlayOpen.cs が起動したときに読む）。記録はゲームの中で別の場所に書く
+function pick(){
+  document.getElementById('msg').textContent='遊び方を選んでください';document.getElementById('bar').style.display='none';
+  document.getElementById('pick').style.display='block';
+}
+function picked(open){ window.ujiOpen=open;document.getElementById('pick').style.display='none';document.getElementById('bar').style.display='';startGame(); }
+document.getElementById('normal').onclick=function(){picked(false);};
+document.getElementById('open').onclick=function(){picked(true);};
 fetchTables().then(function(t){
   window.ujiTables=t;
   document.getElementById('info').textContent='表：'+t.info+'（'+Object.keys(t.files).length+' ファイル）';
-  startGame();
+  pick();
 }).catch(function(e){
   if(!conf.token&&!LOCAL)document.getElementById('baked').style.display='none';   // トークンがなければゲームも読めない
   document.getElementById('msg').textContent='表を読めませんでした';
