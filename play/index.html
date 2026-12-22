@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>U字磁石の大冒険（GitHub の表で遊ぶ）</title>
+<!-- ホーム画面に追加すると、アドレスバーなしで開く（iPhone のブラウザには全画面の機能がないため）。scope は wiki も含める（接続の設定へ行っても、アプリの中のまま）。保存場所は Safari と別 -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="U字磁石">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0d0b09">
+<link rel="apple-touch-icon" href="icon-180.png">
 <style>
   html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0d0b09; touch-action: none; -webkit-user-select: none; user-select: none; }
   #unity-canvas { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; height: 100dvh; display: block; background: #0d0b09; outline: none; }
