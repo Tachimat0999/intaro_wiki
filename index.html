@@ -219,8 +219,10 @@ function zukan(T){
   let s='';if(num(r.atk)>0)s+=X('ui.ZukanAtk',{atk:num(r.atk)})+'　';if(num(r.def)>0)s+=X('ui.ZukanDef',{def:num(r.def)})+'　';
   if(gear&&sl>0)s+=X('item.SealWinHead',{used:r.seal?1:0,n:sl})+'　';
   s+=pr>0?X('ui.ZukanBuySell',{buy:pr.toLocaleString('ja-JP'),sell:Math.max(1,Math.floor(pr/2)).toLocaleString('ja-JP')}):X('ui.ZukanNoPrice');
-  let seal=null;if(gear&&sl>0&&r.seal){const b=X('item.SealDesc.'+r.seal),i=b.indexOf('：');seal=[r.seal,i>=0&&i<=3?b.slice(i+1):b];}
-  return {k:'item',f:'items.csv',ri,id:r.id,no:++no,name:r.name,g:r.glyph||'?',c:r.color,s,d:r.desc||'',seal};})};});
+  const sb=x=>{const b=X('item.SealDesc.'+x),i=b.indexOf('：');return i>=0&&i<=3?b.slice(i+1):b;};
+  const seal=gear&&sl>0&&r.seal?[r.seal,sb(r.seal)]:null;
+  const fm=/^(\w+):(.+)$/.exec(r.fuse||''),fuse=fm?[fm[2],sb(fm[2]),X('item.FuseHead')+'：'+X('item.FuseWhere.'+fm[1])]:null;   // 異種合成（カップリング帳だけ）
+  return {k:'item',f:'items.csv',ri,id:r.id,no:++no,name:r.name,g:r.glyph||'?',c:r.color,s,d:r.desc||'',seal,fuse};})};});
  // 敵（どこに出るかも。floors.csv の enemies から）
  const dn={};(T['dungeons.csv']?.rows||[]).forEach(d=>dn[d.id]=d.name||d.id);
  const at={};(T['floors.csv']?.rows||[]).forEach(r=>{[...new Set(String(r.enemies||'').split(/[;|]/).map(s=>s.split(':')[0].trim()).filter(Boolean))].forEach(id=>{((at[id]??={})[r.dungeon]??=[]).push(+r.floor);});});
@@ -238,6 +240,7 @@ function zcard(e){
  return '<div class="zk"><div class="zh"><span class="gl" style="background:'+c+';color:'+zInk(c)+'">'+esc(e.g)+'</span><div><div class="zn"><span class="no">No.'+e.no+'</span>'+esc(e.name)+' <span class="tag">'+esc(e.id)+'</span></div>'+(e.s?'<div class="zs">'+e.s.split('　').filter(Boolean).map(x=>'<span class="nw">'+esc(x)+'</span>').join('　')+'</div>':'')+'</div></div>'
   +'<div class="zb"><img class="zi" hidden alt="'+esc(e.name)+'の3Dモデル" data-k="'+e.k+'" data-id="'+esc(e.id)+'">'+(e.d?'<div class="zd">'+esc(e.d)+'</div>':'')+'</div>'
   +(e.seal?'<div class="sl"><b>'+esc(e.seal[0])+'</b>'+esc(e.seal[1])+'</div>':'')
+  +(e.fuse?'<div class="sl"><b>'+esc(e.fuse[0])+'</b><span><span style="color:var(--sub)">'+esc(e.fuse[2])+'</span><br>'+esc(e.fuse[1])+'</span></div>':'')
   +(e.at?'<div class="za"><span>出る所：</span>'+(e.at.length?e.at.map(([n,rs])=>'<span class="nw">'+esc(n)+'</span> '+rs.map(x=>'<span class="nw">'+esc(x)+'</span>').join('・')).join('、'):'（どの階にも出ない）')+'</div>':'')
   +(EDIT?'<a class="edl" href="'+rowHref(e.f,e.ri)+'">直す</a>':'')+'</div>';
 }
