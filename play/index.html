@@ -37,9 +37,10 @@
 // window.ujiTables に入れてからゲームを始める。ゲームは起動したときにそれを受け取り、ビルドに入れた表の代わりに使う（RemoteTables.cs）
 // ゲームのビルドも、非公開のリポジトリの webgl-play ブランチから同じトークンで読む（このページには置かない。トークンがない人はゲームも読めない）。
 // 読んだビルドは端末に覚え（CacheStorage）、ビルドが変わったときだけ読み直す。差し替えはゲームのリポジトリの tools/publish_play_build.sh
-const DEF={repo:'Tachimat0999/intaro_game',branch:'master',dir:'Assets/YomijiWatari/Tables',token:''};
+const DEF={repo:'Tachimat0999/intaro_game',branch:'master',dir:'Assets/IntaroGame/Tables',token:''};
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
 const conf=Object.assign({},DEF,load('wiki-conf',{}));
+if(conf.dir==='Assets/YomijiWatari/Tables')conf.dir=DEF.dir; // 12-24 にフォルダー名を変えた。端末に残っている古い場所を読み替える
 async function gh(path,raw){
  const r=await fetch('https://api.github.com/repos/'+conf.repo+path,{headers:{Authorization:'Bearer '+conf.token,Accept:raw?'application/vnd.github.raw':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},cache:'no-store'});
  if(!r.ok){const m={401:'トークンが正しくないか、期限が切れています',403:'トークンにこのリポジトリを読む権限がないか、回数の上限です',404:'リポジトリかフォルダが見つかりません'}[r.status]||'';throw new Error('GitHub '+r.status+' '+m);}

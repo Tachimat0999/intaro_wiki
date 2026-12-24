@@ -73,11 +73,12 @@ mark{background:#6b5a2a;color:inherit;border-radius:3px}
 <script>
 {
 // ---- 接続の設定（この端末のブラウザにだけ保存） ----
-const DEF={repo:'Tachimat0999/intaro_game',branch:'master',dir:'Assets/YomijiWatari/Tables',token:''};
+const DEF={repo:'Tachimat0999/intaro_game',branch:'master',dir:'Assets/IntaroGame/Tables',token:''};
 const LS_CONF='wiki-conf',LS_CACHE='wiki-cache';
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 let conf=Object.assign({},DEF,load(LS_CONF,{}));
+if(conf.dir==='Assets/YomijiWatari/Tables')conf.dir=DEF.dir; // 12-24 にフォルダー名を変えた。端末に残っている古い場所を読み替える
 // localhost で開いたときは、同じ場所の Tables/ と files.json から読む（作るときの確認用）
 const LOCAL=/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 

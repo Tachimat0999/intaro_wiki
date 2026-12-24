@@ -41,11 +41,12 @@ li.hid .t{color:var(--sub)}
 // 見るだけのページ。曲はゲームのリポジトリの Resources/Audio/BGM（ゲームが鳴らすのと同じファイル）、
 // 曲名と並びは Tables/bgm_titles.csv（ゲームのサウンドテストと同じ：order → id の自然な順。hidden=1 は下に分けて出す）。
 // 「曲名_intro」があれば、イントロのあとにループの部分を切れ目なくつなげて、ループの部分をくり返す（ゲームと同じ）。
-const DEF={repo:'Tachimat0999/intaro_game',branch:'master',dir:'Assets/YomijiWatari/Tables',token:''};
-const BGM='Assets/YomijiWatari/Resources/Audio/BGM';
+const DEF={repo:'Tachimat0999/intaro_game',branch:'master',dir:'Assets/IntaroGame/Tables',token:''};
+const BGM='Assets/IntaroGame/Resources/Audio/BGM';
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const conf=Object.assign({},DEF,load('wiki-conf',{}));
+if(conf.dir==='Assets/YomijiWatari/Tables')conf.dir=DEF.dir; // 12-24 にフォルダー名を変えた。端末に残っている古い場所を読み替える
 const LOCAL=/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const $=id=>document.getElementById(id);
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

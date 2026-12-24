@@ -49,10 +49,11 @@ tr.grp th{position:sticky;left:0;background:#1a1613;color:#cfb987;text-align:lef
 <script>
 {
 // 見るだけのページ。直すのは Unity の「U字磁石の大冒険 → 出現のタイムライン」の窓（敵は floors.csv の enemies 列、アイテム・ワナは spawn.csv）
-const DEF={repo:'Tachimat0999/intaro_game',branch:'master',dir:'Assets/YomijiWatari/Tables',token:''};
+const DEF={repo:'Tachimat0999/intaro_game',branch:'master',dir:'Assets/IntaroGame/Tables',token:''};
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const conf=Object.assign({},DEF,load('wiki-conf',{}));
+if(conf.dir==='Assets/YomijiWatari/Tables')conf.dir=DEF.dir; // 12-24 にフォルダー名を変えた。端末に残っている古い場所を読み替える
 const LOCAL=/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const NEED=['enemies.csv','items.csv','traps.csv','floors.csv','dungeons.csv'],OPT=['spawn.csv'];
 const $=id=>document.getElementById(id);
