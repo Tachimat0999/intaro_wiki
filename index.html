@@ -167,7 +167,7 @@ const SG={gameTitle:'text',townName:'text',stationName:'text',altTitle:'text',na
  spawnTurn:'enemy',dropRateDefault:'enemy',ninjaSpawnRate:'enemy',guardCount:'enemy',initSleepRate:'enemy',sleepWakeRate:'enemy',enemyMinDmg:'enemy',
  bankMax:'shop',stealChance:'shop',katsuageFreeze:'shop',danboGoldRate:'shop',danboShopFood:'shop',
  snowmanChance:'snow',dangoGift:'snow',deathTauntChance:'snow',foodDryFloors:'snow'};
-const PRE=[['score','score'],['mh','mh'],['gift','snow'],['snow','snow'],['room','floor'],['bigRoom','floor'],['trap','trap'],['arrowTrap','trap'],['curse','item'],['plus','item'],['gold','item'],['regen','player'],['bgm','ui'],['title','ui'],['tile','ui'],['waitRepeat','ui']];
+const PRE=[['score','score'],['mh','mh'],['gift','snow'],['snow','snow'],['room','floor'],['bigRoom','floor'],['trap','trap'],['arrowTrap','trap'],['curse','item'],['iceHide','item'],['iceGuard','battle'],['iceMelt','battle'],['plus','item'],['gold','item'],['regen','player'],['bgm','ui'],['title','ui'],['tile','ui'],['waitRepeat','ui']];
 const sgroup=k=>SG[k]||(PRE.find(p=>k.startsWith(p[0]))||[])[1]||(/Ms$|Sec$|Volume$|town|gauge|dash|show|log/i.test(k)?'ui':'other');
 const TAG={s:'設定',c:'列',r:'行',t:'文言',e:'イベント'};
 const LBL=[['floors','階数'],['firstFloors','初回の階数'],['difficulty','難しさ'],['clearBonus','踏破のお金'],['rule','ルール'],['shop','お店'],['unidentified','未識別'],['unlockAfter','解放の条件'],['base','拠点'],['carryItems','持ち込める道具'],['carryGold','持ち込めるお金'],['carryTypes','持ち込める種類'],['boost','出やすい道具'],['enemyMul','敵の強さ倍率'],['hpMul','敵のHP倍率'],['earlyFloors','武器・盾が出やすい階'],['earlyGearMul','その倍率'],['noRetreat','途中で帰れない'],['startItems','はじめの持ち物'],['noMonsterHouse','モンスターハウスなし'],['hidden','一覧に出さない'],['bgm','BGM']];
