@@ -1,6 +1,11 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
+<script>
+// iOS 27 の Safari などで、画面に触れるたびに SuspendError で止まる Unity 6.7 の不具合をよける（12-26）。
+// JSPI を隠すと、ビルドに入っている「JSPI のないブラウザ用」の動きになる。Unity が直ったら消してよい。ビルドのファイルより先に動かすこと
+if (window.WebAssembly) { delete WebAssembly.promising; delete WebAssembly.Suspending; }
+</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>U字磁石の大冒険（GitHub の表で遊ぶ）</title>
