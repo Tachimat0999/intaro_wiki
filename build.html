@@ -34,7 +34,6 @@ dialog h2{margin:0 0 8px;font-size:18px;font-weight:600}dialog p{margin:0 0 12px
 .im{border-top:1px solid var(--line)}.im summary{list-style:none;cursor:pointer;padding:10px 0;font-size:14px;display:grid;grid-template-columns:1fr auto;gap:12px;align-items:baseline;min-height:42px}.im summary::-webkit-details-marker{display:none}.im summary::after{content:"＋";color:var(--sub)}.im[open] summary::after{content:"−"}
 .im div{font-size:13px;color:var(--sub);padding:0 0 10px}.im ul{margin:4px 0 0;padding-left:18px}.im li{margin-bottom:4px}
 .to{font-size:14px;color:var(--acc);font-weight:600;margin:12px 0 4px;display:flex;justify-content:space-between}.to i{font-style:normal;font-weight:400;color:var(--sub);font-size:13px}
-#it{width:100%;height:9.5em;font:13px/1.6 system-ui,sans-serif;color:#d8d0c4;background:var(--card);border:1px solid var(--line);border-radius:11px;padding:10px 12px;resize:none;display:block}
 a.bt{text-align:center;text-decoration:none;color:var(--ink);display:flex;align-items:center;justify-content:center}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.two .bt{margin-top:11px;min-height:50px}
 .setup ol{padding-left:20px;margin:10px 0}.setup li{margin-bottom:6px}.setup a{color:var(--acc)}.setup label{display:block;font-size:13px;color:var(--sub);margin:12px 0 4px}
@@ -45,7 +44,7 @@ a.bt{text-align:center;text-decoration:none;color:var(--ink);display:flex;align-
 <div class="bar"><div><h1>ビルド管理</h1><a href="./">wiki に戻る</a></div></div>
 <main class="w" id="v"></main>
 <dialog id="d"><h2 id="dt"></h2><p id="dp"></p><label class="ck" id="dc"><input type="checkbox" id="dr"><span>レビュー版にも上げる</span></label><div class="note" id="dn"></div><div class="two"><button class="bt b2" id="dno" type="button">やめる</button><button class="bt" id="dyes" type="button">始める</button></div></dialog>
-<dialog id="im"><h2>逆輸入を頼む</h2><p class="sub">依頼文をコピーして、Claude の新しいセッションに貼ってください。</p><label class="ck" id="iu"><input type="checkbox"><span></span></label><label class="ck" id="iy"><input type="checkbox"><span></span></label><textarea id="it" readonly aria-label="依頼文"></textarea><div class="two"><button class="bt" id="icp" type="button">依頼文をコピー</button><a class="bt b2" href="https://claude.ai/code" target="_blank" rel="noopener">Claude を開く</a></div><button class="bt b2" id="ino" type="button">閉じる</button></dialog>
+<dialog id="im"><h2>逆輸入を始めますか？</h2><p>Mac の Claude が、選んだ行き先への作業を始めます。コミットする前に、結果を見せて確認を取ります。</p><label class="ck" id="iu"><input type="checkbox"><span></span></label><label class="ck" id="iy"><input type="checkbox"><span></span></label><div class="note" id="in"></div><div class="two"><button class="bt b2" id="ino" type="button">やめる</button><button class="bt" id="igo" type="button">始める</button></div></dialog>
 <script>
 {
 // 非公開リポジトリ build_remote を通して、Mac の見張り役（ゲームのリポジトリの tools/build_remote.py）に頼み、経過を読む。
@@ -75,6 +74,7 @@ async function read(){
  try{const s=await api('status.json?ref=status');S=s;err=''}catch(e){err=e.message;if(e.code===401)return setup(e.message)}
  if(want&&S){const a=(S.acks||[]).find(a=>a.id===want.id);
   if(a&&!a.ok){say={ng:1,t:'始められませんでした',m:a.msg};want=null}
+  else if(a&&want.imp){if(S.job&&S.job.at>=want.t-90)want=null}
   else if(a&&S.pending!==want.id&&(S.runs||[]).some(r=>r.game===want.game&&r.at>=want.t-90))want=null;
   else if(now()-want.t>150&&!a){say={ng:1,t:'Mac が応答しませんでした',m:'Mac が眠っているか、電源が切れています。この依頼は2分で取り消しになるので、あとから勝手に始まることはありません。'};want=null}
   else if(now()-want.t>200)want=null}
@@ -106,38 +106,38 @@ function card(r){
 }
 function game(g){
  const V=g.versions||{},rows=g.id==='uji'?[['phone','スマホ版'],['play','Unity Play'],['review','レビュー版']]:[['play','Unity Play']];
- const busy=want||run().length||S.pending,no=!live()||busy;
+ const busy=want||run().length||S.pending||working(),no=!live()||busy;
  let h='<section class="c"><h2>'+esc(g.name)+'</h2>'+rows.map(([k,n])=>'<div class="r"><span>'+n+'</span><b>'+esc(V[k]?V[k].v:'—')+'</b><i>'+(V[k]?when(V[k].t):'記録なし')+'</i></div>').join('');
  h+='<button class="bt" type="button" data-go="usual" data-g="'+g.id+'"'+(no||!g.open?' disabled':'')+'>いつものビルド</button><button class="bt b2" type="button" data-go="upload" data-g="'+g.id+'"'+(no?' disabled':'')+'>'+(g.id==='uji'?'レビュー版':'Unity Play ')+'だけ上げ直す</button>';
  if(live()&&!g.open)h+='<p class="why">Mac でこのゲームの Unity が開いていないので、ビルドは始められません。</p>';
- else if(live()&&busy)h+='<p class="why">ほかのビルドが終わるまで押せません。</p>';
+ else if(live()&&busy)h+='<p class="why">'+(working()?'逆輸入の作業が終わるまで押せません。':'ほかのビルドが終わるまで押せません。')+'</p>';
  return h+'</section>';
 }
-// 逆輸入の候補：Mac が、ゲームの作業の記録の「- 逆輸入（行き先）：…」の行を読んで送ってくる。ここからは頼む文を作るだけで、Mac では何も始めない
+// 逆輸入の候補：Mac が、ゲームの作業の記録の「- 逆輸入（行き先）：…」の行を読んで送ってくる。ここから送るのは行き先だけで、依頼文は Mac が作って Claude を始める
+const working=()=>!!(S&&S.job&&S.job.state==='work');
 const TO=['UnityTools','鬼灯迷宮'],imp=t=>(S&&S.imports||[]).filter(x=>x.to===t);
 function imports(){
  if(!S.imports)return '';
  let h='<section class="c"><h2>逆輸入</h2>';
  h+=TO.map(t=>{const L=imp(t);return '<div class="to"><span>'+t+'へ</span><i>'+(L.length?L.length+'件':'残りなし')+'</i></div>'+L.map(x=>'<details class="im" data-k="i'+esc(t+x.day+x.text)+'"><summary><span>'+esc(x.text)+'</span></summary><div>'+esc(x.day.replace(/^0/,'').replace(/-0?/,'/'))+' の作業：'+esc(x.title)+(x.note.length?'<ul>'+x.note.map(n=>'<li>'+esc(n)+'</li>').join('')+'</ul>':'')+'</div></details>').join('')}).join('');
- return h+'<button class="bt" type="button" data-imp'+(S.imports.length?'':' disabled')+'>逆輸入を頼む</button></section>';
+ return h+'<button class="bt" type="button" data-imp'+(!S.imports.length||!live()||want||run().length||S.pending||working()?' disabled':'')+'>逆輸入を始める</button>'+(live()&&working()?'<p class="why">前の逆輸入の作業が終わるまで押せません。</p>':live()&&(run().length||S.pending)?'<p class="why">ビルドが終わるまで押せません。</p>':'')+'</section>';
 }
-const how={'鬼灯迷宮':'先に ~/YomijiWatari の CLAUDE.md と docs/移植の進め方.md を読む。別のセッションが作業中でないか確かめる。世界観に関わる物は持ち込まず、名前と見た目は純和風に。',
- 'UnityTools':'ゲームによらない形にして ~/UnityTools へ移し、両方のゲームがそれを使うように直す。コミットの前に impact_check.sh を流す。'};
-function wish(){
- const on=TO.filter(t=>$(t==='UnityTools'?'iu':'iy').firstChild.checked);
- $('it').value=on.length?'逆輸入をお願いします（U字磁石の大冒険 ~/IntaroGame から）。\n\n'+on.map(t=>'■ '+t+'へ\n'+imp(t).map((x,i)=>(i+1)+'. '+x.text+'（作業の記録 '+x.day+'「'+x.title+'」）').join('\n')+'\n進め方：'+how[t]).join('\n\n')+'\n\n見た目が変わる物は、画像で OK をもらってからコミットする。渡し終えたら、~/IntaroGame/docs/作業の記録.md の「- 逆輸入（行き先）：」の行を「- 逆輸入済み（行き先。日付）：」に書き直す。':'';
- $('icp').disabled=!on.length;$('icp').textContent='依頼文をコピー';
-}
-for(const i of ['iu','iy'])$(i).firstChild.onchange=wish;
+const picked=()=>TO.filter(t=>$(t==='UnityTools'?'iu':'iy').firstChild.checked);
+for(const i of ['iu','iy'])$(i).firstChild.onchange=()=>{$('igo').disabled=!picked().length};
 $('ino').onclick=()=>$('im').close();
-$('icp').onclick=async()=>{let ok=true;try{await navigator.clipboard.writeText($('it').value)}catch(e){$('it').focus();$('it').select();ok=document.execCommand('copy')}$('icp').textContent=ok?'コピーしました':'文を長押しでコピー'};
-function askImp(){for(const [i,t] of [['iu','UnityTools'],['iy','鬼灯迷宮']]){const n=imp(t).length;$(i).hidden=!n;$(i).firstChild.checked=!!n;$(i).lastChild.textContent=t+'へ（'+n+'件）'}wish();$('im').showModal()}
+$('igo').onclick=async()=>{const to=picked();if(!to.length)return;$('im').close();say=null;want={id:'',game:'',imp:1,t:now()};draw();scrollTo(0,0);
+ try{want.id=await send({cmd:'import',to:to.map(t=>t==='UnityTools'?'tools':'yomiji')});ping=now()}catch(e){want=null;say={ng:1,t:'頼めませんでした',m:e.message}}draw();loop()};
+function askImp(){for(const [i,t] of [['iu','UnityTools'],['iy','鬼灯迷宮']]){const n=imp(t).length;$(i).hidden=!n;$(i).firstChild.checked=!!n;$(i).lastChild.textContent=t+'へ（'+n+'件）'}
+ const w=S.job&&S.job.state==='wait';$('in').hidden=!w;$('in').textContent=w?'前の「'+S.job.name+'」がまだ開いています。続きなら、Claude アプリでそちらに返事をしてください。':'';$('igo').disabled=!picked().length;$('im').showModal()}
+function job(){const j=S.job;if(!j)return '';
+ const T={work:'逆輸入を進めています',wait:'Claude が返事を待っています',gone:'逆輸入のセッションは閉じました'},M={work:'始めてから <span data-since="'+j.at+'"></span>。この画面を閉じても、Mac でそのまま進みます。',wait:'結果の確認か、質問です。Claude アプリで「'+esc(j.name)+'」を開いてください。',gone:'「'+esc(j.name)+'」は、もう動いていません。'};
+ return '<section class="c"><div class="big">'+T[j.state]+'</div><div class="sub">'+esc(j.to.join('・'))+'へ</div><p class="sub" style="margin:8px 0 0">'+M[j.state]+'</p>'+(j.state==='gone'?'':'<a class="bt'+(j.state==='work'?' b2':'')+'" href="https://claude.ai/code" target="_blank" rel="noopener">Claude を開く</a>')+'</section>'}
 function draw(){
  if(setupOn)return;const open=[...v.querySelectorAll('details[open]')].map(d=>d.dataset.k),y=scrollY;let h=mac();
  if(say)h+='<section class="er"><div class="big">'+esc(say.t)+'</div><p>'+esc(say.m)+'</p></section>';
  if(want)h+='<section class="c"><div class="big">Mac に頼んでいます…</div><div class="sub">始まると、ここに経過が出ます。</div></section>';
  if(S){
-  h+=(S.runs||[]).map(card).join('');
+  h+=job()+(S.runs||[]).map(card).join('');
   if(run().length)h+='<p class="sub" style="margin:0 4px 14px">この画面を閉じても、Mac でそのまま進みます。終わったかどうかは、もう1度開けば分かります。</p>';
   h+=S.games.map(game).join('')+imports();
   if((S.history||[]).length)h+='<h3>最近の記録</h3><section class="c lg">'+S.history.map(r=>'<details data-k="h'+r.game+r.kind+r.at+'"><summary><i>'+when(r.at)+'</i><span>'+(r.game==='uji'?'U字磁石':'鬼灯迷宮')+'　'+(r.kind==='usual'?'ビルド':'上げ直し')+'</span><span class="'+(r.ok?'ok':'ng')+'">'+(r.ok?'成功':'失敗')+'</span></summary><p>'+esc(r.msg)+'</p></details>').join('')+'</section>';
