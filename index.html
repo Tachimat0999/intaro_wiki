@@ -240,7 +240,7 @@ const zInk=c=>{const m=/^#?([0-9a-f]{6})$/i.exec(c||'');if(!m)return '#fff';cons
 function zcard(e){
  const c=/^#?[0-9a-f]{6}$/i.test(e.c||'')?(e.c[0]==='#'?e.c:'#'+e.c):'#808080';
  return '<div class="zk"><div class="zh"><span class="gl" style="background:'+c+';color:'+zInk(c)+'">'+esc(e.g)+'</span><div><div class="zn">'+(e.hid?'<span class="hd">非登場</span>':'<span class="no">No.'+e.no+'</span>')+esc(e.name)+' <span class="tag">'+esc(e.id)+'</span></div>'+(e.s?'<div class="zs">'+e.s.split('　').filter(Boolean).map(x=>'<span class="nw">'+esc(x)+'</span>').join('　')+'</div>':'')+'</div></div>'
-  +'<div class="zb"><img class="zi" hidden alt="'+esc(e.name)+'の3Dモデル" data-k="'+e.k+'" data-id="'+esc(e.id)+'">'+(e.d?'<div class="zd">'+esc(e.d)+'</div>':'')+'</div>'
+  +'<div class="zb"><img class="zi" hidden alt="'+esc(e.name)+'の3Dモデル" data-k="'+e.k+'" data-id="'+esc(e.id)+'"'+(e.hid?' data-h="1"':'')+'>'+(e.d?'<div class="zd">'+esc(e.d)+'</div>':'')+'</div>'
   +(e.seal?'<div class="sl"><b>'+esc(e.seal[0])+'</b>'+esc(e.seal[1])+'</div>':'')
   +(e.fuse?'<div class="sl"><b>'+esc(e.fuse[0])+'</b><span><span style="color:var(--sub)">'+esc(e.fuse[2])+'</span><br>'+esc(e.fuse[1])+'</span></div>':'')
   +(e.at?'<div class="za"><span>出る所：</span>'+(e.at.length?e.at.map(([n,rs])=>'<span class="nw">'+esc(n)+'</span> '+rs.map(x=>'<span class="nw">'+esc(x)+'</span>').join('・')).join('、'):'（どの階にも出ない）')+'</div>':'')
@@ -260,15 +260,17 @@ function zpage(kind,t){
 }
 // ---- 図鑑の3Dの静止画（ゲームのリポジトリの WikiImages/種類/ID.jpg。Unity の tools/export_zukan_images.sh で書き出す） ----
 // 表と同じトークンで読む。読んだ絵はこの端末のブラウザに中身の印（sha）ごとに覚えるので、2回目からは GitHub に取りに行かない
+// 非登場の物の絵は WikiImagesHidden/（公開の図鑑へ写さないように分けてある。--hidden で書き出す）
 const IMGDIR='WikiImages',ZL={},ZU={};
-async function zlist(kind){
- if(ZL[kind])return ZL[kind];
- if(LOCAL){try{ZL[kind]=Object.fromEntries((await (await fetch(IMGDIR+'/files.json',{cache:'no-store'})).json())[kind].map(n=>[n,n]));}catch(e){ZL[kind]={};}return ZL[kind];}
- try{const l=await gh('/contents/'+IMGDIR+'/'+kind+'?ref='+encodeURIComponent(conf.branch));ZL[kind]=Object.fromEntries(l.filter(x=>x.type==='file').map(x=>[x.name,x.sha]));}catch(e){ZL[kind]={};}
- return ZL[kind];
+async function zlist(kind,hid){
+ const dir=IMGDIR+(hid?'Hidden':''),zk=kind+(hid?'~':'');
+ if(ZL[zk])return ZL[zk];
+ if(LOCAL){try{ZL[zk]=Object.fromEntries((await (await fetch(dir+'/files.json',{cache:'no-store'})).json())[kind].map(n=>[n,n]));}catch(e){ZL[zk]={};}return ZL[zk];}
+ try{const l=await gh('/contents/'+dir+'/'+kind+'?ref='+encodeURIComponent(conf.branch));ZL[zk]=Object.fromEntries(l.filter(x=>x.type==='file').map(x=>[x.name,x.sha]));}catch(e){ZL[zk]={};}
+ return ZL[zk];
 }
-async function zsrc(kind,name,sha){
- if(LOCAL)return IMGDIR+'/'+kind+'/'+name;
+async function zsrc(kind,name,sha,hid){
+ if(LOCAL)return IMGDIR+(hid?'Hidden':'')+'/'+kind+'/'+name;
  if(ZU[sha])return ZU[sha];
  const key='https://wiki-img.invalid/'+sha;let c=null,b=null;
  try{c=await caches.open('wiki-img');const m=await c.match(key);if(m)b=await m.blob();}catch(e){}
@@ -277,10 +279,12 @@ async function zsrc(kind,name,sha){
 }
 let zio=null;
 async function zimgs(kind){
- const L=await zlist(kind);
+ const ims=document.querySelectorAll('img.zi');
+ const [A,H]=await Promise.all([zlist(kind),ZALL?zlist(kind,true):{}]),sha=im=>(im.dataset.h?H:A)[im.dataset.id+'.jpg'];
+ if(ims[0]&&!ims[0].isConnected)return;   // 読んでいる間に別のページへ移った
  zio?.disconnect();
- zio=new IntersectionObserver(es=>es.forEach(async en=>{if(!en.isIntersecting)return;const im=en.target;zio.unobserve(im);const n=im.dataset.id+'.jpg',s=await zsrc(im.dataset.k,n,L[n]);if(s)im.src=s;else im.remove();}),{rootMargin:'400px'});
- document.querySelectorAll('img.zi').forEach(im=>{if(!L[im.dataset.id+'.jpg'])return im.remove();im.hidden=false;zio.observe(im);});   // 絵のない物（草・杖・本など）は枠ごと出さない
+ zio=new IntersectionObserver(es=>es.forEach(async en=>{if(!en.isIntersecting)return;const im=en.target;zio.unobserve(im);const n=im.dataset.id+'.jpg',s=await zsrc(im.dataset.k,n,sha(im),!!im.dataset.h);if(s)im.src=s;else im.remove();}),{rootMargin:'400px'});
+ ims.forEach(im=>{if(!sha(im))return im.remove();im.hidden=false;zio.observe(im);});   // 絵のない物（草・杖・本など）は枠ごと出さない
 }
 
 const gname=Object.fromEntries(G.map(g=>[g[0],g[1]]));
