@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#1e1a17"><title>ビルド管理</title>
+<style>
+:root{color-scheme:dark;--bg:#1e1a17;--card:#2a2420;--card2:#332c26;--ink:#efe8de;--sub:#b3a797;--acc:#ffd27a;--line:#3d352e;--ok:#a9c28a;--ng:#e3a48c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,sans-serif;word-break:auto-phrase;line-break:strict;overflow-wrap:anywhere;overflow-x:clip}
+.bar{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);padding:calc(8px + env(safe-area-inset-top)) 16px 8px}
+.bar div,.w{max-width:560px;margin:0 auto}.bar div{display:flex;align-items:center}
+.bar h1{font-size:17px;font-weight:600;margin:0}.bar a{color:var(--sub);font-size:14px;margin-left:auto;text-decoration:none;padding:10px 0 10px 12px}
+.w{padding:12px 14px calc(40px + env(safe-area-inset-bottom))}
+.mac{display:flex;gap:9px;align-items:baseline;font-size:14px;color:var(--sub);margin:0 2px 12px}.dot{width:9px;height:9px;border-radius:50%;background:#8d8275;flex:none}.on .dot{background:var(--ok)}.off{color:var(--ng)}.off .dot{background:var(--ng)}
+.c{background:var(--card);border-radius:14px;padding:13px 14px;margin-bottom:12px}.c h2,.big{font-size:17px;line-height:1.5;margin:0;font-weight:600}.c h2{margin-bottom:6px}
+.r{display:grid;grid-template-columns:5.6em 4em 1fr;gap:12px;font-size:14px;padding:6px 0;border-top:1px solid var(--line);align-items:baseline}.r b{color:var(--acc);font-weight:600}.r i{font-style:normal;color:var(--sub);font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
+button{font:inherit;color:var(--ink);cursor:pointer}button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.bt{display:block;width:100%;font-size:16px;font-weight:600;background:#6b5436;border:0;border-radius:11px;min-height:50px;margin-top:11px;padding:8px 12px}
+.b2{background:none;border:1px solid #6a5d50;font-weight:400;font-size:15px;min-height:46px;margin-top:8px}
+.bt:disabled{background:#37302a;color:#a09484;cursor:default}.b2:disabled{background:none;border-color:var(--line)}
+.why{font-size:13px;color:var(--sub);margin:8px 2px 0}
+h3{font-size:14px;color:var(--acc);margin:4px 2px 6px;font-weight:600}
+.lg details{border-top:1px solid var(--line)}.lg details:first-child,.c>.s:first-child{border-top:0}
+.lg summary{display:grid;grid-template-columns:auto 1fr auto;gap:14px;font-size:14px;padding:9px 0;cursor:pointer;list-style:none;align-items:baseline;min-height:42px}.lg summary::-webkit-details-marker{display:none}.lg summary i{white-space:nowrap;min-width:5.6em;font-style:normal;color:var(--sub);font-size:13px;font-variant-numeric:tabular-nums}.lg p{margin:0 0 10px;font-size:14px;color:#d8d0c4}
+.ok{color:var(--ok)}.ng{color:var(--ng)}.sub{font-size:14px;color:var(--sub)}
+.pg{height:8px;border-radius:4px;background:var(--line);margin:12px 0 5px;overflow:hidden}.pg i{display:block;height:100%;background:var(--acc);transition:width 1s linear}
+.s{display:grid;grid-template-columns:20px 1fr auto;gap:10px;padding:9px 0;border-top:1px solid var(--line);align-items:baseline}.s i{font-style:normal;color:var(--sub);font-size:13px;font-variant-numeric:tabular-nums}.s.wait{color:#988c7e}.s.now{color:var(--acc);font-weight:600}.s.ng{font-weight:600}
+.st{margin-top:10px}
+.er{background:#3b2a24;border-radius:14px;padding:14px;margin-bottom:12px}.er .big{color:#f0c0ac}.er p{margin:6px 0 0}
+.gd{background:#2b3024}.gd .big{color:#cfe0b6}
+pre{font:12px/1.6 ui-monospace,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;color:#d8d0c4}.lo summary{cursor:pointer;padding:8px 0;min-height:42px;font-size:14px;color:var(--sub)}
+dialog{border:0;padding:20px 18px calc(24px + env(safe-area-inset-bottom));background:var(--card2);color:var(--ink);width:100%;max-width:560px;margin:auto auto 0;border-radius:20px 20px 0 0}dialog::backdrop{background:#000a}
+dialog h2{margin:0 0 8px;font-size:18px;font-weight:600}dialog p{margin:0 0 12px}
+.ck{display:flex;gap:12px;align-items:center;background:var(--card);border-radius:11px;padding:12px;min-height:52px;margin-bottom:12px;cursor:pointer}.ck[hidden]{display:none}.ck input{width:24px;height:24px;accent-color:var(--acc);margin:0;flex:none}
+.note{font-size:14px;color:#e6cf9f;background:#3a2f22;border-radius:11px;padding:10px 12px;margin-bottom:4px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.two .bt{margin-top:11px;min-height:50px}
+.setup ol{padding-left:20px;margin:10px 0}.setup li{margin-bottom:6px}.setup a{color:var(--acc)}.setup label{display:block;font-size:13px;color:var(--sub);margin:12px 0 4px}
+.setup input{width:100%;font:inherit;font-size:16px;padding:9px 12px;border-radius:10px;border:1px solid #6a5d50;background:#2b2520;color:var(--ink);min-height:46px}
+.lk{background:none;border:0;color:var(--sub);font-size:14px;padding:10px 4px;text-decoration:underline}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<div class="bar"><div><h1>ビルド管理</h1><a href="./">wiki に戻る</a></div></div>
+<main class="w" id="v"></main>
+<dialog id="d"><h2 id="dt"></h2><p id="dp"></p><label class="ck" id="dc"><input type="checkbox" id="dr"><span>レビュー版にも上げる</span></label><div class="note" id="dn"></div><div class="two"><button class="bt b2" id="dno" type="button">やめる</button><button class="bt" id="dyes" type="button">始める</button></div></dialog>
+<script>
+{
+// 非公開リポジトリ build_remote を通して、Mac の見張り役（ゲームのリポジトリの tools/build_remote.py）に頼み、経過を読む。
+// 依頼＝request の枝に requests/○○.json を足す／経過＝status の枝の status.json。トークンはこの端末にだけ保存（build_remote だけに書ける物。表を読むトークンとは別）
+const KEY='wiki-build',DEF={repo:'Tachimat0999/build_remote',token:''};
+const LOCAL=/^(localhost|127\.0\.0\.1)$/.test(location.hostname);   // 手元で試すとき：同じ場所の /gh をにせの GitHub にする
+const API=LOCAL?'/gh':'https://api.github.com';
+let conf=DEF;try{conf=Object.assign({},DEF,JSON.parse(localStorage.getItem(KEY)))}catch(e){}
+const $=i=>document.getElementById(i),v=$('v'),esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let S=null,err='',ping=0,want=null,say=null,timer=0,setupOn=false;   // want＝返事を待っている依頼／say＝その結果
+const now=()=>Date.now()/1000,p2=n=>String(n).padStart(2,'0');
+const when=t=>{const d=new Date(t*1000);return (d.getMonth()+1)+'/'+d.getDate()+' '+p2(d.getHours())+':'+p2(d.getMinutes())};
+const len=s=>{s=Math.max(0,Math.round(s));return s<60?s+'秒':Math.floor(s/60)+'分'+p2(s%60)+'秒'};
+
+async function api(path,opt){
+ let r;try{r=await fetch(API+'/repos/'+conf.repo+'/contents/'+path,Object.assign({cache:'no-store'},opt,{headers:{Authorization:'Bearer '+conf.token,Accept:opt?'application/vnd.github+json':'application/vnd.github.raw+json','X-GitHub-Api-Version':'2022-11-28'}}))}catch(e){throw new Error('通信できません。電波を確かめてください')}
+ if(r.ok)return r.json();
+ const e=new Error({401:'トークンが正しくないか、期限が切れています',403:'トークンに書く権限がないか、回数の上限です（Contents を Read and write に）',404:'まだ Mac からの知らせがないか、トークンの対象が build_remote になっていません'}[r.status]||'GitHub のエラー '+r.status);e.code=r.status;throw e;
+}
+async function send(q){   // 依頼を1つ置く。Mac が枝を戻した瞬間と重なると失敗するので、少し待って3回まで
+ const id=Date.now()+'-'+Math.random().toString(36).slice(2,8);
+ for(let i=0;;i++){try{await api('requests/'+id+'.json',{method:'PUT',body:JSON.stringify({message:'request',content:btoa(JSON.stringify(q)),branch:'request'})});return id}
+  catch(e){if(i>1||![409,422].includes(e.code))throw e;await new Promise(f=>setTimeout(f,900))}}
+}
+async function look(){ping=now();try{await send({cmd:'ping'});err=''}catch(e){err=e.message}}
+async function read(){
+ try{const s=await api('status.json?ref=status');S=s;err=''}catch(e){err=e.message;if(e.code===401)return setup(e.message)}
+ if(want&&S){const a=(S.acks||[]).find(a=>a.id===want.id);
+  if(a&&!a.ok){say={ng:1,t:'始められませんでした',m:a.msg};want=null}
+  else if(a&&S.pending!==want.id&&(S.runs||[]).some(r=>r.game===want.game&&r.at>=want.t-90))want=null;
+  else if(now()-want.t>150&&!a){say={ng:1,t:'Mac が応答しませんでした',m:'Mac が眠っているか、電源が切れています。この依頼は2分で取り消しになるので、あとから勝手に始まることはありません。'};want=null}
+  else if(now()-want.t>200)want=null}
+ draw();
+}
+const live=()=>S&&now()-S.t<150,run=()=>S?(S.runs||[]).filter(r=>r.state==='run'):[];
+function loop(){clearTimeout(timer);if(document.hidden||setupOn)return;
+ (async()=>{if(now()-ping>60)await look();await read();if(!setupOn&&!document.hidden){clearTimeout(timer);timer=setTimeout(loop,want||run().length||now()-ping<25?4000:15000)}})()}
+
+function mac(){
+ if(err&&!S)return '<div class="mac off"><span class="dot"></span><span>'+esc(err)+'</span></div>';
+ if(live())return '<div class="mac on"><span class="dot"></span><span>Mac とつながっています（<span data-ago="'+S.t+'"></span>に確認）</span></div>';
+ if(now()-first<45)return '<div class="mac"><span class="dot"></span><span>Mac を呼んでいます…</span></div>';
+ return '<div class="mac off"><span class="dot"></span><span>Mac が応答していません。眠っているか、電源が切れています。'+(S?'（最後の確認 '+when(S.t)+'）':'')+'</span></div>';
+}
+const KIND=r=>r.kind==='usual'?'いつものビルド'+(r.review?'＋レビュー版':''):'上げ直し';
+function card(r){
+ const g=S.games.find(x=>x.id===r.game),nm=esc(g.name)+(r.v?'　'+esc(r.v):'');let h='';
+ const again=g.id==='uji'?'レビュー版だけ上げ直す':'Unity Play だけ上げ直す';
+ if(r.state==='run'&&r.login)h+='<section class="er"><div class="big">ログインが切れています</div><p>Mac の専用の Chrome で、Unity にログインしてください。終わると、ひとりでに続きを上げます。</p><p class="sub">あと <span data-left="'+r.login+'"></span> 待っています。過ぎたら止まるので、ログインしたあとで「'+again+'」を押してください。</p></section>';
+ if(r.state==='ng')h+='<section class="er"><div class="big">'+esc(g.name)+'　失敗しました</div><p>'+esc(r.msg)+'</p></section>';
+ if(r.state==='ok')h+='<section class="er gd"><div class="big">'+esc(g.name)+'　成功しました</div><p>'+esc(r.msg)+'</p></section>';
+ if(r.state==='ok')return h;
+ h+='<section class="c"><div class="big">'+nm+'</div><div class="sub">'+KIND(r)+'</div>';
+ if(r.state==='run')h+='<div class="pg"><i data-bar="'+r.at+'" data-est="'+r.est+'"></i></div><div class="sub">始めてから <span data-since="'+r.at+'"></span>（いつもは'+Math.max(1,Math.round(r.est/60))+'分くらい）</div>';
+ h+='<div class="st">'+r.steps.map(s=>'<div class="s '+s.s+'"><span>'+({done:'✓',now:r.login?'!':'●',ng:'×'}[s.s]||'')+'</span><span>'+esc(s.n)+'</span><i>'+(s.s==='now'?(r.login?'ログイン待ち':'<span data-since="'+s.at+'"></span>'):s.s==='wait'||!s.sec?'':len(s.sec))+'</i></div>').join('')+'</div>';
+ h+='<details class="lo" data-k="log'+r.game+r.at+'"><summary>Mac のくわしい記録を見る</summary><pre>'+esc((r.log||[]).join('\n'))+'</pre></details></section>';
+ return h;
+}
+function game(g){
+ const V=g.versions||{},rows=g.id==='uji'?[['phone','スマホ版'],['play','Unity Play'],['review','レビュー版']]:[['play','Unity Play']];
+ const busy=want||run().length||S.pending,no=!live()||busy;
+ let h='<section class="c"><h2>'+esc(g.name)+'</h2>'+rows.map(([k,n])=>'<div class="r"><span>'+n+'</span><b>'+esc(V[k]?V[k].v:'—')+'</b><i>'+(V[k]?when(V[k].t):'記録なし')+'</i></div>').join('');
+ h+='<button class="bt" type="button" data-go="usual" data-g="'+g.id+'"'+(no||!g.open?' disabled':'')+'>いつものビルド</button><button class="bt b2" type="button" data-go="upload" data-g="'+g.id+'"'+(no?' disabled':'')+'>'+(g.id==='uji'?'レビュー版':'Unity Play ')+'だけ上げ直す</button>';
+ if(live()&&!g.open)h+='<p class="why">Mac でこのゲームの Unity が開いていないので、ビルドは始められません。</p>';
+ else if(live()&&busy)h+='<p class="why">ほかのビルドが終わるまで押せません。</p>';
+ return h+'</section>';
+}
+function draw(){
+ if(setupOn)return;const open=[...v.querySelectorAll('details[open]')].map(d=>d.dataset.k),y=scrollY;let h=mac();
+ if(say)h+='<section class="er"><div class="big">'+esc(say.t)+'</div><p>'+esc(say.m)+'</p></section>';
+ if(want)h+='<section class="c"><div class="big">Mac に頼んでいます…</div><div class="sub">始まると、ここに経過が出ます。</div></section>';
+ if(S){
+  h+=(S.runs||[]).map(card).join('');
+  if(run().length)h+='<p class="sub" style="margin:0 4px 14px">この画面を閉じても、Mac でそのまま進みます。終わったかどうかは、もう1度開けば分かります。</p>';
+  h+=S.games.map(game).join('');
+  if((S.history||[]).length)h+='<h3>最近の記録</h3><section class="c lg">'+S.history.map(r=>'<details data-k="h'+r.game+r.kind+r.at+'"><summary><i>'+when(r.at)+'</i><span>'+(r.game==='uji'?'U字磁石':'鬼灯迷宮')+'　'+(r.kind==='usual'?'ビルド':'上げ直し')+'</span><span class="'+(r.ok?'ok':'ng')+'">'+(r.ok?'成功':'失敗')+'</span></summary><p>'+esc(r.msg)+'</p></details>').join('')+'</section>';
+ }
+ h+='<button class="lk" type="button" data-set>接続の設定</button>';
+ if(h!==draw.last){v.innerHTML=draw.last=h;v.querySelectorAll('details').forEach(d=>{if(open.includes(d.dataset.k))d.open=true});scrollTo(0,y)}
+ tick();
+}
+function tick(){
+ const n=now(),each=(k,f)=>v.querySelectorAll('[data-'+k+']').forEach(e=>f(e,+e.dataset[k]));
+ each('ago',(e,t)=>e.textContent=n-t<5?'たった今':len(n-t)+'前');each('since',(e,t)=>e.textContent=len(n-t));each('left',(e,t)=>e.textContent=len(t-n));
+ each('bar',(e,t)=>e.style.width=Math.min(96,(n-t)/e.dataset.est*100)+'%');
+}
+let first=now();setInterval(()=>{if(setupOn||document.hidden)return;const m=mac().slice(0,24);if(m!==tick.m){tick.m=m;draw()}else tick()},1000);   // つながりの様子が変わったら、すぐ描き直す
+
+function ask(cmd,id){
+ const g=S.games.find(x=>x.id===id),uji=id==='uji',up=cmd==='upload';
+ $('dt').textContent=up?(uji?'レビュー版':'鬼灯迷宮')+'を上げ直しますか？':g.name+'をビルドしますか？';
+ $('dp').textContent=up?(uji?'レビュー版':'Unity Play')+'を、最後に Mac で作ったビルドに差し替えます。1〜2分かかります。':(uji?'スマホ版と Unity Play を、今の Mac の中身に差し替えます。6分くらいかかります。':'Unity Play を、今の Mac の中身に差し替えます。4分くらいかかります。');
+ $('dc').hidden=up||!uji;$('dr').checked=false;
+ const n=!up&&g.dirty;$('dn').hidden=!n;$('dn').textContent=n?'コミット前のファイルが '+n+' 個あり、それも公開されます。':'';
+ $('dyes').onclick=async()=>{const q={cmd,game:id,review:!up&&uji&&$('dr').checked};$('d').close();say=null;want={id:'',game:id,t:now()};draw();scrollTo(0,0);
+  try{want.id=await send(q);ping=now()}catch(e){want=null;say={ng:1,t:'頼めませんでした',m:e.message}}draw();loop()};
+ $('d').showModal();
+}
+$('dno').onclick=()=>$('d').close();
+v.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)return ask(b.dataset.go,b.dataset.g);if(e.target.closest('[data-set]'))setup()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(timer);else{first=now();ping=0;draw();loop()}});
+
+function setup(msg){
+ setupOn=true;draw.last='';clearTimeout(timer);
+ v.innerHTML='<section class="c setup"><h2>接続の設定</h2>'+(msg?'<p class="ng">'+esc(msg)+'</p>':'')+'<p class="sub">Mac に頼むための鍵（トークン）を入れます。この端末のブラウザにだけ保存されます。wiki の表を読むトークンとは別の物です。</p>'+
+ '<ol><li><a href="https://github.com/settings/personal-access-tokens/new?name=build_remote&amp;contents=write" target="_blank" rel="noopener">GitHub のトークンを作るページ</a>を開く</li><li>Repository access で「Only select repositories」を選び、build_remote だけを選ぶ</li><li>Permissions の Contents を「Read and write」にして作る</li><li>出てきた文字（github_pat_…）を下に貼る</li></ol>'+
+ '<form id="sf"><label for="tk">トークン</label><input id="tk" type="password" autocomplete="off" required><button class="bt" type="submit">保存してつなぐ</button></form>'+(conf.token||LOCAL?'<button class="bt b2" type="button" id="bk">もどる</button>':'')+'</section>';
+ const go=()=>{setupOn=false;first=now();ping=0;S=null;err='';draw();loop()};
+ $('sf').onsubmit=e=>{e.preventDefault();conf=Object.assign({},DEF,{token:$('tk').value.trim()});try{localStorage.setItem(KEY,JSON.stringify(conf))}catch(x){}go()};
+ if($('bk'))$('bk').onclick=go;
+}
+if(!LOCAL&&!conf.token)setup();else{draw();loop()}
+}
+</script></body></html>
