@@ -31,6 +31,11 @@ dialog{border:0;padding:20px 18px calc(24px + env(safe-area-inset-bottom));backg
 dialog h2{margin:0 0 8px;font-size:18px;font-weight:600}dialog p{margin:0 0 12px}
 .ck{display:flex;gap:12px;align-items:center;background:var(--card);border-radius:11px;padding:12px;min-height:52px;margin-bottom:12px;cursor:pointer}.ck[hidden]{display:none}.ck input{width:24px;height:24px;accent-color:var(--acc);margin:0;flex:none}
 .note{font-size:14px;color:#e6cf9f;background:#3a2f22;border-radius:11px;padding:10px 12px;margin-bottom:4px}
+.im{border-top:1px solid var(--line)}.im summary{list-style:none;cursor:pointer;padding:10px 0;font-size:14px;display:grid;grid-template-columns:1fr auto;gap:12px;align-items:baseline;min-height:42px}.im summary::-webkit-details-marker{display:none}.im summary::after{content:"＋";color:var(--sub)}.im[open] summary::after{content:"−"}
+.im div{font-size:13px;color:var(--sub);padding:0 0 10px}.im ul{margin:4px 0 0;padding-left:18px}.im li{margin-bottom:4px}
+.to{font-size:14px;color:var(--acc);font-weight:600;margin:12px 0 4px;display:flex;justify-content:space-between}.to i{font-style:normal;font-weight:400;color:var(--sub);font-size:13px}
+#it{width:100%;height:9.5em;font:13px/1.6 system-ui,sans-serif;color:#d8d0c4;background:var(--card);border:1px solid var(--line);border-radius:11px;padding:10px 12px;resize:none;display:block}
+a.bt{text-align:center;text-decoration:none;color:var(--ink);display:flex;align-items:center;justify-content:center}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.two .bt{margin-top:11px;min-height:50px}
 .setup ol{padding-left:20px;margin:10px 0}.setup li{margin-bottom:6px}.setup a{color:var(--acc)}.setup label{display:block;font-size:13px;color:var(--sub);margin:12px 0 4px}
 .setup input{width:100%;font:inherit;font-size:16px;padding:9px 12px;border-radius:10px;border:1px solid #6a5d50;background:#2b2520;color:var(--ink);min-height:46px}
@@ -40,6 +45,7 @@ dialog h2{margin:0 0 8px;font-size:18px;font-weight:600}dialog p{margin:0 0 12px
 <div class="bar"><div><h1>ビルド管理</h1><a href="./">wiki に戻る</a></div></div>
 <main class="w" id="v"></main>
 <dialog id="d"><h2 id="dt"></h2><p id="dp"></p><label class="ck" id="dc"><input type="checkbox" id="dr"><span>レビュー版にも上げる</span></label><div class="note" id="dn"></div><div class="two"><button class="bt b2" id="dno" type="button">やめる</button><button class="bt" id="dyes" type="button">始める</button></div></dialog>
+<dialog id="im"><h2>逆輸入を頼む</h2><p class="sub">依頼文をコピーして、Claude の新しいセッションに貼ってください。</p><label class="ck" id="iu"><input type="checkbox"><span></span></label><label class="ck" id="iy"><input type="checkbox"><span></span></label><textarea id="it" readonly aria-label="依頼文"></textarea><div class="two"><button class="bt" id="icp" type="button">依頼文をコピー</button><a class="bt b2" href="https://claude.ai/code" target="_blank" rel="noopener">Claude を開く</a></div><button class="bt b2" id="ino" type="button">閉じる</button></dialog>
 <script>
 {
 // 非公開リポジトリ build_remote を通して、Mac の見張り役（ゲームのリポジトリの tools/build_remote.py）に頼み、経過を読む。
@@ -107,6 +113,25 @@ function game(g){
  else if(live()&&busy)h+='<p class="why">ほかのビルドが終わるまで押せません。</p>';
  return h+'</section>';
 }
+// 逆輸入の候補：Mac が、ゲームの作業の記録の「- 逆輸入（行き先）：…」の行を読んで送ってくる。ここからは頼む文を作るだけで、Mac では何も始めない
+const TO=['UnityTools','鬼灯迷宮'],imp=t=>(S&&S.imports||[]).filter(x=>x.to===t);
+function imports(){
+ if(!S.imports)return '';
+ let h='<section class="c"><h2>逆輸入</h2>';
+ h+=TO.map(t=>{const L=imp(t);return '<div class="to"><span>'+t+'へ</span><i>'+(L.length?L.length+'件':'残りなし')+'</i></div>'+L.map(x=>'<details class="im" data-k="i'+esc(t+x.day+x.text)+'"><summary><span>'+esc(x.text)+'</span></summary><div>'+esc(x.day.replace(/^0/,'').replace(/-0?/,'/'))+' の作業：'+esc(x.title)+(x.note.length?'<ul>'+x.note.map(n=>'<li>'+esc(n)+'</li>').join('')+'</ul>':'')+'</div></details>').join('')}).join('');
+ return h+'<button class="bt" type="button" data-imp'+(S.imports.length?'':' disabled')+'>逆輸入を頼む</button></section>';
+}
+const how={'鬼灯迷宮':'先に ~/YomijiWatari の CLAUDE.md と docs/移植の進め方.md を読む。別のセッションが作業中でないか確かめる。世界観に関わる物は持ち込まず、名前と見た目は純和風に。',
+ 'UnityTools':'ゲームによらない形にして ~/UnityTools へ移し、両方のゲームがそれを使うように直す。コミットの前に impact_check.sh を流す。'};
+function wish(){
+ const on=TO.filter(t=>$(t==='UnityTools'?'iu':'iy').firstChild.checked);
+ $('it').value=on.length?'逆輸入をお願いします（U字磁石の大冒険 ~/IntaroGame から）。\n\n'+on.map(t=>'■ '+t+'へ\n'+imp(t).map((x,i)=>(i+1)+'. '+x.text+'（作業の記録 '+x.day+'「'+x.title+'」）').join('\n')+'\n進め方：'+how[t]).join('\n\n')+'\n\n見た目が変わる物は、画像で OK をもらってからコミットする。渡し終えたら、~/IntaroGame/docs/作業の記録.md の「- 逆輸入（行き先）：」の行を「- 逆輸入済み（行き先。日付）：」に書き直す。':'';
+ $('icp').disabled=!on.length;$('icp').textContent='依頼文をコピー';
+}
+for(const i of ['iu','iy'])$(i).firstChild.onchange=wish;
+$('ino').onclick=()=>$('im').close();
+$('icp').onclick=async()=>{let ok=true;try{await navigator.clipboard.writeText($('it').value)}catch(e){$('it').focus();$('it').select();ok=document.execCommand('copy')}$('icp').textContent=ok?'コピーしました':'文を長押しでコピー'};
+function askImp(){for(const [i,t] of [['iu','UnityTools'],['iy','鬼灯迷宮']]){const n=imp(t).length;$(i).hidden=!n;$(i).firstChild.checked=!!n;$(i).lastChild.textContent=t+'へ（'+n+'件）'}wish();$('im').showModal()}
 function draw(){
  if(setupOn)return;const open=[...v.querySelectorAll('details[open]')].map(d=>d.dataset.k),y=scrollY;let h=mac();
  if(say)h+='<section class="er"><div class="big">'+esc(say.t)+'</div><p>'+esc(say.m)+'</p></section>';
@@ -114,7 +139,7 @@ function draw(){
  if(S){
   h+=(S.runs||[]).map(card).join('');
   if(run().length)h+='<p class="sub" style="margin:0 4px 14px">この画面を閉じても、Mac でそのまま進みます。終わったかどうかは、もう1度開けば分かります。</p>';
-  h+=S.games.map(game).join('');
+  h+=S.games.map(game).join('')+imports();
   if((S.history||[]).length)h+='<h3>最近の記録</h3><section class="c lg">'+S.history.map(r=>'<details data-k="h'+r.game+r.kind+r.at+'"><summary><i>'+when(r.at)+'</i><span>'+(r.game==='uji'?'U字磁石':'鬼灯迷宮')+'　'+(r.kind==='usual'?'ビルド':'上げ直し')+'</span><span class="'+(r.ok?'ok':'ng')+'">'+(r.ok?'成功':'失敗')+'</span></summary><p>'+esc(r.msg)+'</p></details>').join('')+'</section>';
  }
  h+='<button class="lk" type="button" data-set>接続の設定</button>';
@@ -139,7 +164,7 @@ function ask(cmd,id){
  $('d').showModal();
 }
 $('dno').onclick=()=>$('d').close();
-v.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)return ask(b.dataset.go,b.dataset.g);if(e.target.closest('[data-set]'))setup()});
+v.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)return ask(b.dataset.go,b.dataset.g);if(e.target.closest('[data-imp]'))return askImp();if(e.target.closest('[data-set]'))setup()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(timer);else{first=now();ping=0;draw();loop()}});
 
 function setup(msg){
