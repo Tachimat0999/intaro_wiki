@@ -106,28 +106,33 @@ function card(r){
 }
 function game(g){
  const V=g.versions||{},rows=g.id==='uji'?[['phone','スマホ版'],['play','Unity Play'],['review','レビュー版']]:[['play','Unity Play']];
- const busy=want||run().length||S.pending||working(),no=!live()||busy;
+ const imping=working()&&clash(S.job.to,g.id),busy=want||building().length||imping,no=!live()||busy;
  let h='<section class="c"><h2>'+esc(g.name)+'</h2>'+rows.map(([k,n])=>'<div class="r"><span>'+n+'</span><b>'+esc(V[k]?V[k].v:'—')+'</b><i>'+(V[k]?when(V[k].t):'記録なし')+'</i></div>').join('');
  h+='<button class="bt" type="button" data-go="usual" data-g="'+g.id+'"'+(no||!g.open?' disabled':'')+'>いつものビルド</button><button class="bt b2" type="button" data-go="upload" data-g="'+g.id+'"'+(no?' disabled':'')+'>'+(g.id==='uji'?'レビュー版':'Unity Play ')+'だけ上げ直す</button>';
  if(live()&&!g.open)h+='<p class="why">Mac でこのゲームの Unity が開いていないので、ビルドは始められません。</p>';
- else if(live()&&busy)h+='<p class="why">'+(working()?'逆輸入の作業が終わるまで押せません。':'ほかのビルドが終わるまで押せません。')+'</p>';
+ else if(live()&&busy)h+='<p class="why">'+(imping?'逆輸入の作業が終わるまで押せません。':'ほかのビルドが終わるまで押せません。')+'</p>';
  return h+'</section>';
 }
 // 逆輸入の候補：Mac が、ゲームの作業の記録の「- 逆輸入（行き先）：…」の行を読んで送ってくる。ここから送るのは行き先だけで、依頼文は Mac が作って Claude を始める
 const working=()=>!!(S&&S.job&&S.job.state==='work');
+// 逆輸入とビルドは、同じファイルを使うときだけ待つ（build_remote.py の clash と同じ決まり）。UnityTools は両方のゲームが使う。鬼灯迷宮だけなら U字磁石のビルドと並行できる
+const clash=(to,g)=>g!=='uji'||to.includes('UnityTools');
+const building=()=>run().map(r=>r.game).concat(S&&S.pending?[S.pendgame||'yomiji']:[]);
+const shut=t=>building().some(g=>clash([t],g));   // 今のビルドが終わるまで、この行き先へは始められない
 const TO=['UnityTools','鬼灯迷宮'],imp=t=>(S&&S.imports||[]).filter(x=>x.to===t);
 function imports(){
  if(!S.imports)return '';
  let h='<section class="c"><h2>逆輸入</h2>';
  h+=TO.map(t=>{const L=imp(t);return '<div class="to"><span>'+t+'へ</span><i>'+(L.length?L.length+'件':'残りなし')+'</i></div>'+L.map(x=>'<details class="im" data-k="i'+esc(t+x.day+x.text)+'"><summary><span>'+esc(x.text)+'</span></summary><div>'+esc(x.day.replace(/^0/,'').replace(/-0?/,'/'))+' の作業：'+esc(x.title)+(x.note.length?'<ul>'+x.note.map(n=>'<li>'+esc(n)+'</li>').join('')+'</ul>':'')+'</div></details>').join('')}).join('');
- return h+'<button class="bt" type="button" data-imp'+(!S.imports.length||!live()||want||run().length||S.pending||working()?' disabled':'')+'>逆輸入を始める</button>'+(live()&&working()?'<p class="why">前の逆輸入の作業が終わるまで押せません。</p>':live()&&(run().length||S.pending)?'<p class="why">ビルドが終わるまで押せません。</p>':'')+'</section>';
+ const can=TO.filter(t=>imp(t).length&&!shut(t)),part=can.length&&TO.some(t=>imp(t).length&&shut(t));
+ return h+'<button class="bt" type="button" data-imp'+(!can.length||!live()||want||working()?' disabled':'')+'>逆輸入を始める</button>'+(live()&&working()?'<p class="why">前の逆輸入の作業が終わるまで押せません。</p>':live()&&S.imports.length&&!can.length?'<p class="why">ビルドが終わるまで押せません。</p>':live()&&part?'<p class="why">ビルドが終わるまで、'+can.join('・')+'へだけ始められます。</p>':'')+'</section>';
 }
 const picked=()=>TO.filter(t=>$(t==='UnityTools'?'iu':'iy').firstChild.checked);
 for(const i of ['iu','iy'])$(i).firstChild.onchange=()=>{$('igo').disabled=!picked().length};
 $('ino').onclick=()=>$('im').close();
 $('igo').onclick=async()=>{const to=picked();if(!to.length)return;$('im').close();say=null;want={id:'',game:'',imp:1,t:now()};draw();scrollTo(0,0);
  try{want.id=await send({cmd:'import',to:to.map(t=>t==='UnityTools'?'tools':'yomiji')});ping=now()}catch(e){want=null;say={ng:1,t:'頼めませんでした',m:e.message}}draw();loop()};
-function askImp(){for(const [i,t] of [['iu','UnityTools'],['iy','鬼灯迷宮']]){const n=imp(t).length;$(i).hidden=!n;$(i).firstChild.checked=!!n;$(i).lastChild.textContent=t+'へ（'+n+'件）'}
+function askImp(){for(const [i,t] of [['iu','UnityTools'],['iy','鬼灯迷宮']]){const n=imp(t).length,s=shut(t);$(i).hidden=!n;$(i).firstChild.checked=!!n&&!s;$(i).firstChild.disabled=s;$(i).lastChild.textContent=t+'へ（'+(s?'ビルドが終わるまで選べません':n+'件')+'）'}
  const w=S.job&&S.job.state==='wait';$('in').hidden=!w;$('in').textContent=w?'前の「'+S.job.name+'」がまだ開いています。続きなら、Claude アプリでそちらに返事をしてください。':'';$('igo').disabled=!picked().length;$('im').showModal()}
 function job(){const j=S.job;if(!j)return '';
  const T={work:'逆輸入を進めています',wait:'Claude が返事を待っています',gone:'逆輸入のセッションは閉じました'},M={work:'始めてから <span data-since="'+j.at+'"></span>。この画面を閉じても、Mac でそのまま進みます。',wait:'結果の確認か、質問です。Claude アプリで「'+esc(j.name)+'」を開いてください。',gone:'「'+esc(j.name)+'」は、もう動いていません。'};
